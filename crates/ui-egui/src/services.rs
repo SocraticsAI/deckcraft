@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: host chrome switches. See MODIFICATIONS.md.
 pub type ReadFn = Box<dyn Fn(&str) -> Result<Vec<u8>, String>>;
 
 pub type WriteFn = Box<dyn FnMut(&str, &[u8]) -> Result<(), String>>;
@@ -76,4 +77,36 @@ pub struct Services {
     /// Work that must finish on a clean quit. `eframe::App::on_exit` takes and runs it once: on
     /// macOS ⌘Q ends the process inside AppKit's terminate, so nothing after `run_native` runs.
     pub at_exit: Option<Box<dyn FnOnce()>>,
+}
+
+/// What an embedding host shows. Ares hides all four: it owns the window, files and help.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chrome {
+    /// The title bar: quick-access toolbar, title, Search, Present, Comments and the light/dark switch.
+    pub title_bar: bool,
+    /// The ribbon's File tab and the Backstage it opens (also Alt+F, Ctrl+P, `app.home`, `app.backstage`), and the
+    /// start screen shown when no presentation is open.
+    pub backstage: bool,
+    /// About (dialog, Backstage page, Help menu, `app.about`) and Check for Updates.
+    pub about: bool,
+    /// The command palette (`app.palette`, Ctrl+Shift+P) and Preferences (`app.preferences`, Ctrl+,).
+    pub palette: bool,
+}
+
+impl Default for Chrome {
+    fn default() -> Self {
+        Chrome { title_bar: true, backstage: true, about: true, palette: true }
+    }
+}
+
+impl Chrome {
+    /// Whether the UI command `id` opens a surface this host hides.
+    pub(crate) fn hides(&self, id: &str) -> bool {
+        match id {
+            "app.home" | "app.backstage" => !self.backstage,
+            "app.about" | "app.checkUpdates" => !self.about,
+            "app.palette" | "app.preferences" => !self.palette,
+            _ => false,
+        }
+    }
 }

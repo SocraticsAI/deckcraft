@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
+// Modified by Socratics, 2026: route the product name through brand; skip what a host hides; the pure shortcut query. See MODIFICATIONS.md.
 //! UI-level shortcuts, the command palette, and the menu structure (shared with the native macOS
 //! menu bar in the desktop app).
 
@@ -35,6 +35,12 @@ pub fn ui_shortcut(app: &mut SlideApp, key: egui::Key, m: Mods) -> bool {
             return true;
         }
         (S, true, true, false) => "app.saveAsDialog",
+        // A surface the embedding host hides (File, the palette, Preferences) leaves its key alone.
+        (F, false, false, true) | (P, true, false, false) | (P, true, true, false) | (Comma, true, false, false)
+            if app.chrome.hides(hidden_by(key, m)) =>
+        {
+            return false;
+        }
         // File tab: Alt+F opens it on Home with the keyboard in its side menu; Ctrl+P on Print.
         (F, false, false, true) => {
             app.open_backstage(crate::backstage::Page::Home);
@@ -95,6 +101,46 @@ pub fn ui_shortcut(app: &mut SlideApp, key: egui::Key, m: Mods) -> bool {
     };
     let _ = app.run(id, json!({}));
     true
+}
+
+/// The UI command whose surface a host may hide behind one of [`ui_shortcut`]'s keys.
+fn hidden_by(key: egui::Key, m: Mods) -> &'static str {
+    match (key, m.shift) {
+        (egui::Key::F | egui::Key::P, false) => "app.backstage",
+        (egui::Key::P, true) => "app.palette",
+        _ => "app.preferences",
+    }
+}
+
+/// Whether [`ui_shortcut`] has a meaning for this key, without acting on it or looking at the
+/// app's state (an embedding host asks before the browser acts on the key). Keep it in step
+/// with the match in [`ui_shortcut`].
+pub(crate) fn is_ui_shortcut(key: egui::Key, m: Mods) -> bool {
+    use egui::Key::*;
+    (key == A && m.cmd && !m.shift && !m.alt)
+        || matches!(
+            (key, m.cmd, m.shift, m.alt),
+            (F5, _, _, _)
+                | (Enter, true, _, false)
+                | (Enter, true, true, _)
+                | (S, true, _, false)
+                | (F, false, false, true)
+                | (P, true, _, false)
+                | (W, true, false, false)
+                | (O, true, false, false)
+                | (V, true, false, true)
+                | (Comma, true, false, false)
+                | (Equals | Plus, true, false, false)
+                | (Minus, true, false, false)
+                | (Num0, true, false, false)
+                | (F1, true, false, false)
+                | (F9, false, true, false)
+                | (F9, false, false, true)
+                | (K, true, false, false)
+                | (F, true, false, false)
+                | (H, true, false, false)
+                | (Num1 | Num2 | Num3 | Num4 | Num5 | Num6 | Num7 | Num8 | Num9, false, false, true)
+        )
 }
 
 /// The palette's entries for the lowercase query `q`. An engine command is hidden when a UI command has the same label: Open…, Save As…,
@@ -178,6 +224,21 @@ pub fn palette(app: &mut SlideApp, ctx: &egui::Context) {
 /// The application menu tree: (menu, [(label, command id, shortcut)]), "-" = separator. Used by the
 /// native macOS menu bar and as the parity catalogue's live side.
 pub fn menu_tree() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
+    menu_tree_for(crate::Chrome::default())
+}
+
+/// [`menu_tree`] without the items an embedding host hides (About and Check for Updates, the
+/// command palette); a menu left empty is dropped.
+pub fn menu_tree_for(chrome: crate::Chrome) -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
+    let mut tree = full_menu_tree();
+    for (_, items) in &mut tree {
+        items.retain(|(_, id)| !chrome.hides(id));
+    }
+    tree.retain(|(_, items)| items.iter().any(|(label, _)| *label != "-"));
+    tree
+}
+
+fn full_menu_tree() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
     vec![
         (
             "File",

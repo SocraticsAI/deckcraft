@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: `push_undo` is public for embedding hosts. See MODIFICATIONS.md.
 //! The DeckCraft engine façade.
 //!
 //! Every user-visible action is a command with a stable id (`slide.new`, `shape.insert`,
@@ -880,7 +881,8 @@ pub fn undo_cost(doc: &Presentation, newer: &Presentation) -> usize {
     n
 }
 
-pub(crate) fn push_undo(st: &mut DocState, e: HistoryEntry) {
+/// Public for embedding hosts that fold several commands into one undo step (`DocState::interaction`).
+pub fn push_undo(st: &mut DocState, e: HistoryEntry) {
     let h = &mut st.history;
     h.costs.insert(Arc::as_ptr(&e.doc) as usize, undo_cost(&e.doc, &st.doc));
     h.undo.push(e);

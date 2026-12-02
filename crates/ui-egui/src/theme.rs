@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: an embedding host can replace the light and dark palettes. See MODIFICATIONS.md.
 //! Design tokens (light, PowerPoint-like; and dark) and fonts for the UI.
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Visuals};
@@ -52,8 +53,27 @@ pub struct Tokens {
     pub shadow: Color32,
 }
 
+/// The embedding host's light and dark palettes, when it set them ([`set_host_tokens`]).
+static HOST_TOKENS: std::sync::RwLock<Option<(Tokens, Tokens)>> = std::sync::RwLock::new(None);
+
+/// Replaces the light and dark palettes for the rest of the process (an embedding host's own
+/// colours). Call `SlideApp::restyle` afterwards so open windows pick them up.
+pub fn set_host_tokens(light: Tokens, dark: Tokens) {
+    if let Ok(mut t) = HOST_TOKENS.write() {
+        *t = Some((light, dark));
+    }
+}
+
 impl Tokens {
+    /// The light palette: the host's when it set one, DeckCraft's otherwise.
     pub fn light() -> Self {
+        HOST_TOKENS.read().ok().and_then(|t| t.map(|t| t.0)).unwrap_or_else(Self::upstream_light)
+    }
+    /// The dark palette: the host's when it set one, DeckCraft's otherwise.
+    pub fn dark() -> Self {
+        HOST_TOKENS.read().ok().and_then(|t| t.map(|t| t.1)).unwrap_or_else(Self::upstream_dark)
+    }
+    fn upstream_light() -> Self {
         Tokens {
             dark: false,
             chrome: Color32::from_rgb(0xF5, 0xF5, 0xF5),
@@ -85,7 +105,7 @@ impl Tokens {
             shadow: Color32::from_black_alpha(28),
         }
     }
-    pub fn dark() -> Self {
+    fn upstream_dark() -> Self {
         Tokens {
             dark: true,
             chrome: Color32::from_rgb(0x26, 0x26, 0x26),

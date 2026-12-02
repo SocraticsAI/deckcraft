@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: host chrome switches and restyle. See MODIFICATIONS.md.
 use super::clock::{monotonic_secs, now_ms};
 use super::ime_hooks::ime_in_ui_pass_key;
 use super::services::{InboxEvent, Services};
@@ -26,7 +27,7 @@ pub(crate) use clipboard::{OBJECTS_MARKER, system_clipboard_text};
 pub(crate) use document_focus::DocumentFocus;
 #[cfg(test)]
 pub(crate) use files::web_image_files;
-pub use keys::key_name;
+pub use keys::{is_shortcut, key_name};
 
 /// How long a transient status message stays visible.
 const STATUS_LINGER_MS: f64 = 6000.0;
@@ -84,6 +85,7 @@ impl SlideApp {
             canvas_region: None,
             palette: None,
             integrated_titlebar: false,
+            chrome: super::Chrome::default(),
             backstage: None,
             pending_urls: vec![],
             print_previews: files::PrintPreviews::default(),
@@ -186,6 +188,9 @@ impl SlideApp {
 
     /// Opens the File tab's view on `page` (keeping its state when it is already open).
     pub fn open_backstage(&mut self, page: backstage::Page) {
+        if !self.chrome.backstage {
+            return;
+        }
         let key = self.docs_key();
         match &mut self.backstage {
             Some(b) => b.go(page),
@@ -200,9 +205,20 @@ impl SlideApp {
         }
     }
 
+    /// Re-applies the theme on the next pass: after [`crate::theme::set_host_tokens`] an open
+    /// window keeps its colours until this is called.
+    pub fn restyle(&mut self) {
+        self.restyle = true;
+    }
+
     /// Keeps the File tab's view in step with the open presentations: it closes when one is
     /// opened, created or closed (the result shows), and it is the start screen when none is open.
+    /// A host that hides the File tab ([`crate::Chrome::backstage`]) gets neither.
     fn sync_backstage(&mut self) {
+        if !self.chrome.backstage {
+            self.backstage = None;
+            return;
+        }
         let key = self.docs_key();
         let has_doc = self.session.active().is_some();
         let stale = self.backstage.as_ref().is_some_and(|b| b.docs != key);
@@ -315,7 +331,9 @@ impl SlideApp {
         self.sync_backstage();
         self.keyboard(&ctx);
         self.sync_backstage();
-        ribbon::title_bar(self, ui);
+        if self.chrome.title_bar {
+            ribbon::title_bar(self, ui);
+        }
         if self.backstage.is_none() && self.session.active().is_some() {
             ribbon::show(self, ui);
             status::status_bar(self, ui);
@@ -325,7 +343,7 @@ impl SlideApp {
             ctx.request_repaint();
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.chrome)).show(ui, |ui| {
-            if self.backstage.is_some() {
+            if self.backstage.is_some() && self.chrome.backstage {
                 // File tab: the Backstage view replaces everything below the title bar.
                 backstage::show(self, ui);
                 return;

@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: refuse the surfaces a host hides. See MODIFICATIONS.md.
 #[cfg(not(target_arch = "wasm32"))]
 use super::updates_ui;
 use super::{SlideApp, UI_COMMANDS, Value, ViewMode, backstage, dialogs, doc_window, json, media, qat, theme};
@@ -18,7 +19,10 @@ impl SlideApp {
     /// Run a command by id (UI commands here, everything else in the engine). Errors show in the
     /// status bar and are returned.
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
-        let r = if UI_COMMANDS.iter().any(|c| c.0 == id) {
+        let r = if self.chrome.hides(id) {
+            // The embedding host owns this surface (File, About, the palette, Preferences).
+            Err(format!("`{id}` is not available here"))
+        } else if UI_COMMANDS.iter().any(|c| c.0 == id) {
             self.run_ui(id, &params)
         } else if id == "file.save" && self.services.host_save.is_some() && params.get("path").is_none() {
             // A page that keeps the files (`?host=parent`): Save by id (the command palette) goes
@@ -267,6 +271,7 @@ impl SlideApp {
                 d.fields.insert("replace".into(), if id == "app.replace" { "1" } else { "0" }.into());
                 self.dialog = Some(d);
             }
+            "app.find" | "app.replace" if !self.chrome.palette => return Err("nothing to find: no presentation is open".into()),
             "app.find" | "app.replace" => self.palette = Some((String::new(), 0)),
             "app.compareDialog" => {
                 if self.session.active().is_none() {

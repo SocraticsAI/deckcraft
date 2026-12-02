@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: the pure shortcut query for an embedding host. See MODIFICATIONS.md.
 use super::clipboard::OBJECTS_MARKER;
 use super::{Mods, SlideApp, Value, backstage, json, menus};
 use crate::framework::widget_has_keyboard;
@@ -193,6 +194,20 @@ impl SlideApp {
         }
         self.drain_requests();
     }
+}
+
+/// Whether a key press is one of DeckCraft's shortcuts (a registry command's or the UI's own), so an
+/// embedding host can stop the browser acting on it too. Pure: runs nothing, and answers for every
+/// surface, including ones the host hides ([`crate::Chrome`]).
+pub fn is_shortcut(key: egui::Key, m: egui::Modifiers) -> bool {
+    if m.alt && m.ctrl {
+        return false; // AltGr types
+    }
+    let mods = Mods { shift: m.shift, alt: m.alt, cmd: m.command || m.ctrl };
+    let name = deckcraft_engine::keys::key_token(key_name(key));
+    let registry = deckcraft_engine::command_specs().iter().filter_map(|c| c.shortcut);
+    let ui = crate::UI_COMMANDS.iter().filter_map(|c| c.2);
+    registry.chain(ui).any(|s| deckcraft_engine::keys::shortcut_matches(s, &name, mods)) || menus::is_ui_shortcut(key, mods)
 }
 
 /// Engine key name for an egui key.
