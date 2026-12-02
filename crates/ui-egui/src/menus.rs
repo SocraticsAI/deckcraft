@@ -108,7 +108,8 @@ fn hidden_by(key: egui::Key, m: Mods) -> &'static str {
     match (key, m.shift) {
         (egui::Key::F | egui::Key::P, false) => "app.backstage",
         (egui::Key::P, true) => "app.palette",
-        _ => "app.preferences",
+        (egui::Key::Comma, _) => "app.preferences",
+        _ => "",
     }
 }
 
@@ -376,6 +377,51 @@ fn full_menu_tree() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
 #[cfg(test)]
 mod tests {
     use super::palette_items;
+
+    /// `is_ui_shortcut` (the host's pure query) answers what `ui_shortcut` consumes, key for key, with a presentation
+    /// open, Windows keys and a full Quick Access Toolbar of enabled items. Left out because they depend on state a
+    /// fresh app can't stand for: Ctrl+A, which `ui_shortcut` takes only while the slide list has the focus (the
+    /// engine's Select All takes it otherwise, so the host still treats it as a shortcut).
+    #[test]
+    fn the_pure_shortcut_table_agrees_with_ui_shortcut() {
+        use deckcraft_engine::Mods;
+        use egui::Key::*;
+        let keys = [
+            A, B, F, H, K, O, P, Q, S, V, W, Z, Enter, Escape, Space, Tab, ArrowLeft, F1, F2, F5, F7, F9, Comma, Period, Equals, Plus, Minus, Num0,
+            Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9,
+        ];
+        let m = |cmd, shift, alt| Mods { cmd, shift, alt };
+        let mods = [
+            m(false, false, false),
+            m(false, true, false),
+            m(true, false, false),
+            m(true, true, false),
+            m(false, false, true),
+            m(false, true, true),
+            m(true, false, true),
+        ];
+        let qat =
+            ["view.fit", "view.zoomIn", "view.zoomOut", "view.gridlines", "view.guides", "view.ruler", "view.notes", "view.grayscale", "view.normal"];
+        let mut checked = 0;
+        for key in keys {
+            for mods in mods {
+                if key == A && mods == m(true, false, false) {
+                    continue;
+                }
+                let mut app = crate::SlideApp::new(deckcraft_engine::Session::with_new(), crate::Services::default());
+                app.session.mac_keys = false;
+                app.ui.qat.clear();
+                for id in qat {
+                    app.run("app.qat", serde_json::json!({"add": id})).unwrap();
+                }
+                assert_eq!(app.ui.qat.len(), 9);
+                let consumed = super::ui_shortcut(&mut app, key, mods);
+                assert_eq!(super::is_ui_shortcut(key, mods), consumed, "{key:?} with {mods:?}");
+                checked += 1;
+            }
+        }
+        assert!(checked > 200);
+    }
 
     /// #79: the palette listed two "Export…" entries and the first (`file.export`) failed with "missing `path`".
     #[test]

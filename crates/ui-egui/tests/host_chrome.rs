@@ -122,3 +122,48 @@ fn host_tokens_replace_light_and_dark() {
     h.run_steps(2);
     assert_eq!(accent(&h), light.accent);
 }
+
+const SEARCH: &str = "Search commands (⇧⌘P)";
+
+#[test]
+fn a_shown_title_bar_has_no_search_when_the_palette_is_hidden() {
+    let shown = with_presentation(Chrome::default());
+    assert!(shown.query_by_label(SEARCH).is_some(), "upstream title bar has Search");
+    let h = with_presentation(Chrome { palette: false, ..Chrome::default() });
+    assert!(h.query_by_label("Window title bar").is_some(), "the title bar stays");
+    assert!(h.query_by_label(SEARCH).is_none(), "Search opens the palette, so it goes with it");
+}
+
+fn file_tab(chrome: Chrome) -> Harness<'static, SlideApp> {
+    let mut h = with_presentation(chrome);
+    h.state_mut().run("app.backstage", json!({})).unwrap();
+    h.run_steps(3);
+    assert!(h.state().backstage_open());
+    h
+}
+
+#[test]
+fn a_shown_file_tab_has_no_about_when_about_is_hidden() {
+    let shown = file_tab(Chrome::default());
+    assert!(shown.query_all_by_label("About").next().is_some(), "upstream File tab has About");
+    let mut h = file_tab(Chrome { about: false, ..Chrome::default() });
+    assert!(h.query_all_by_label("About").next().is_none(), "no About in the side menu");
+    assert!(h.query_all_by_label("Options").next().is_some(), "Options stays");
+    let err = h.state_mut().run("app.backstage", json!({"page": "about"})).unwrap_err();
+    assert!(err.contains("not available"), "{err}");
+    // Walking the side menu by keyboard never lands on it either.
+    for _ in 0..12 {
+        h.key_press(Key::ArrowDown);
+        h.run_steps(1);
+        assert_ne!(h.state().backstage.as_ref().map(|b| b.page.id()), Some("about"));
+    }
+}
+
+#[test]
+fn a_shown_file_tab_has_no_options_when_the_palette_is_hidden() {
+    let shown = file_tab(Chrome::default());
+    assert!(shown.query_all_by_label("Options").next().is_some(), "upstream File tab has Options");
+    let h = file_tab(Chrome { palette: false, ..Chrome::default() });
+    assert!(h.query_all_by_label("Options").next().is_none(), "Options opens Preferences, so it goes with it");
+    assert!(h.query_all_by_label("About").next().is_some(), "About stays");
+}

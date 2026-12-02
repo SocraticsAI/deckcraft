@@ -216,6 +216,9 @@ impl SlideApp {
                     Some(id) => backstage::Page::parse(id).ok_or_else(|| format!("unknown File page `{id}`"))?,
                     None => backstage::Page::Home,
                 };
+                if page == backstage::Page::About && !self.chrome.about {
+                    return Err("`app.backstage {page: about}` is not available here".into());
+                }
                 if page.needs_doc() && self.session.active().is_none() {
                     return Err(format!("File › {} needs an open presentation", page.label()));
                 }

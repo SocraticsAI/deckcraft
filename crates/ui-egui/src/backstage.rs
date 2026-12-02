@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: About and Options follow the host's switches. See MODIFICATIONS.md.
 //! The File tab (Backstage, #76): a full-window view that replaces the ribbon, slides and status
 //! bar until Esc or the back arrow returns to the presentation. With nothing open it is the start
 //! screen: PowerPoint's start screen and File › Home are the same page.
@@ -140,6 +141,23 @@ impl Nav {
 /// The side menu, top group then bottom group, in keyboard order. PowerPoint's Share (cloud) is
 /// left out; with nothing open only Home, New and Open stay at the top.
 pub fn entries(has_doc: bool) -> (Vec<Nav>, Vec<Nav>) {
+    entries_for(has_doc, crate::Chrome::default())
+}
+
+/// [`entries`] without what an embedding host hides: About ([`crate::Chrome::about`]) and Options,
+/// which opens Preferences ([`crate::Chrome::palette`]).
+pub fn entries_for(has_doc: bool, chrome: crate::Chrome) -> (Vec<Nav>, Vec<Nav>) {
+    let mut bottom = Vec::new();
+    if chrome.about {
+        bottom.push(Nav::Page(Page::About));
+    }
+    if chrome.palette {
+        bottom.push(Nav::Options);
+    }
+    (entries_upstream(has_doc).0, bottom)
+}
+
+fn entries_upstream(has_doc: bool) -> (Vec<Nav>, Vec<Nav>) {
     let mut top = vec![Nav::Page(Page::Home), Nav::Page(Page::New), Nav::Page(Page::Open)];
     if has_doc {
         top.extend([Nav::Page(Page::Info), Nav::Save, Nav::Page(Page::SaveAs), Nav::Page(Page::Print), Nav::Page(Page::Export), Nav::Close]);
@@ -279,7 +297,7 @@ pub fn key(app: &mut SlideApp, key: Key, mods: deckcraft_engine::Mods) -> bool {
         return false;
     }
     let has_doc = app.session.active().is_some();
-    let (top, bottom) = entries(has_doc);
+    let (top, bottom) = entries_for(has_doc, app.chrome);
     let all: Vec<Nav> = top.into_iter().chain(bottom).collect();
     let Some(bs) = app.backstage.as_mut() else { return false };
     match key {
@@ -323,12 +341,12 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
     let Some(mut bs) = app.backstage.take() else { return };
     let t = Tokens::get(ui.ctx());
     let has_doc = app.session.active().is_some();
-    if !has_doc && bs.page.needs_doc() {
+    if (!has_doc && bs.page.needs_doc()) || (bs.page == Page::About && !app.chrome.about) {
         bs.page = Page::Home;
     }
     let (nav_bg, page_bg) = colours(&t);
     let mut out = Outcome::default();
-    let (top, bottom) = entries(has_doc);
+    let (top, bottom) = entries_for(has_doc, app.chrome);
     egui::Panel::left("backstage_nav").exact_size(NAV_W).resizable(false).frame(egui::Frame::NONE.fill(nav_bg)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         if has_doc {

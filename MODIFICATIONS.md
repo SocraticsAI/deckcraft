@@ -17,8 +17,10 @@ touch carries a notice on its first line.
    Alt+F and Ctrl+P), About and Check for Updates, and the command palette and Preferences. A hidden surface's
    command (`app.home`, `app.backstage`, `app.about`, `app.checkUpdates`, `app.palette`, `app.preferences`) is
    refused as "not available here", is listed as disabled to the control channel, and leaves the menus
-   (`menus::menu_tree_for`); its shortcut is left alone. With nothing open the start screen is not forced.
-   Files: `crates/ui-egui/src/app.rs`, `crates/ui-egui/src/app/commands.rs`, `crates/ui-egui/src/control.rs`, `crates/ui-egui/src/lib.rs`, `crates/ui-egui/src/menus.rs`, `crates/ui-egui/src/ribbon.rs`, `crates/ui-egui/src/services.rs`, `crates/ui-egui/tests/host_chrome.rs`. Not proposed upstream.
+   (`menus::menu_tree_for`); its shortcut is left alone. With nothing open the start screen is not forced. Each
+   switch works on its own: a shown title bar has no Search when the palette is hidden, and a shown File tab has
+   no About page when About is hidden and no Options when the palette is hidden (`backstage::entries_for`).
+   Files: `crates/ui-egui/src/app.rs`, `crates/ui-egui/src/app/commands.rs`, `crates/ui-egui/src/backstage.rs`, `crates/ui-egui/src/control.rs`, `crates/ui-egui/src/lib.rs`, `crates/ui-egui/src/menus.rs`, `crates/ui-egui/src/ribbon.rs`, `crates/ui-egui/src/ribbon/title_bar.rs`, `crates/ui-egui/src/services.rs`, `crates/ui-egui/tests/host_chrome.rs`. Not proposed upstream.
 3. **Host palette** (2026). `theme::set_host_tokens(light, dark)` replaces the light and dark palettes for the
    process; `Tokens::light()`/`Tokens::dark()` (and so `Tokens::get`) return them, and `SlideApp::restyle` makes an
    open window apply them. Files: `crates/ui-egui/src/app.rs`, `crates/ui-egui/src/theme.rs`, `crates/ui-egui/tests/host_chrome.rs`. Not proposed upstream.

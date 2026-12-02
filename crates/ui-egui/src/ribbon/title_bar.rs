@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
+// Modified by Socratics, 2026: route the product name through brand; Search follows the host's palette switch. See MODIFICATIONS.md.
 use super::{Align2, Icon, Rect, Sense, SlideApp, Tokens, Ui, icon_toggle, json, pos2, theme, vec2};
 
 pub const TITLE_H: f32 = 38.0;
@@ -68,7 +68,7 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut Ui) {
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         right.spacing_mut().item_spacing.x = 6.0;
-        if icon_toggle(&mut right, Icon::Search, "Search commands (⇧⌘P)", true, false).clicked() {
+        if app.chrome.palette && icon_toggle(&mut right, Icon::Search, "Search commands (⇧⌘P)", true, false).clicked() {
             app.palette = Some((String::new(), 0));
         }
         let share = right.add(
