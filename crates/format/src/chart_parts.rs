@@ -51,7 +51,10 @@ pub(super) fn restore(
                 return Ok(());
             }
             if z.declared_size(&entry).is_some_and(|size| size > *left) {
-                return Err(FormatError::Damaged(format!("embedded media and chart parts are larger than {} can open", deckcraft_model::brand::name())));
+                return Err(FormatError::Damaged(format!(
+                    "embedded media and chart parts are larger than {} can open",
+                    deckcraft_model::brand::name()
+                )));
             }
             // A CRC/decode error may already have inflated bytes. Stop on that first error
             // rather than letting later corrupt members reuse the unchanged byte budget.

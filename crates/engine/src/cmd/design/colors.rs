@@ -199,7 +199,8 @@ fn next_font_scheme(
 ) -> Result<deckcraft_model::theme::FontScheme> {
     let mut next = current.clone();
     if let Some(name) = given {
-        let replaced = if let Some(builtin) = builtin_font_schemes().into_iter().find(|f| deckcraft_model::theme::builtin_name_matches(&f.name, name)) {
+        let replaced = if let Some(builtin) = builtin_font_schemes().into_iter().find(|f| deckcraft_model::theme::builtin_name_matches(&f.name, name))
+        {
             next = builtin;
             true
         } else {
