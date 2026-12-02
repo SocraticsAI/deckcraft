@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! The native `.deckcraft` format: a zip holding `presentation.json` (the model, minus media
 //! bytes), `media/<id>` and `chart-parts/<index>` binary entries, and `mimetype`. Readers ignore unknown
 //! fields, so newer files open in older builds with what those builds understand.
@@ -92,7 +93,7 @@ fn load_within(bytes: &[u8], budget: Budget) -> Result<(Presentation, Vec<String
         let name = media_entry(item.id.0);
         let linked_only = item.link.is_some() && !z.contains(&name);
         if z.declared_size(&name).is_some_and(|size| size > left) {
-            return Err(FormatError::Damaged("embedded media is larger than DeckCraft can open".into()));
+            return Err(FormatError::Damaged(format!("embedded media is larger than {} can open", deckcraft_model::brand::name())));
         }
         // A failed read is charged for what it inflated, so later members can't reuse that budget.
         match z.read_charged(&name, &mut left) {
