@@ -1,4 +1,4 @@
-# Modified by Socratics, 2026: hayro-syntax dev-dependency for the host brand test. See MODIFICATIONS.md.
+# Modified by Socratics, 2026: hayro-syntax dev-dependency for the host brand test; the `media-decode` feature. See MODIFICATIONS.md.
 [package]
 name = "deckcraft-engine"
 version.workspace = true
@@ -8,6 +8,11 @@ description = "DeckCraft engine: sessions, undo history, selection, the command 
 
 [lints]
 workspace = true
+
+[features]
+default = ["media-decode"]
+# Audio and video decoding (deckcraft-media's `decode`). Off: media parts are kept and probed, never played.
+media-decode = ["deckcraft-media/decode"]
 
 [dependencies]
 craft-mime = { workspace = true }

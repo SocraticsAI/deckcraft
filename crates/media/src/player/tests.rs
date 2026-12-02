@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: a decoding test behind the `decode` feature. See MODIFICATIONS.md.
 use super::*;
 
 fn spec(duration: f64, looping: bool) -> VoiceSpec {
@@ -104,6 +105,7 @@ fn device_clock_drives_position() {
 }
 
 /// 16-bit mono WAV of a constant level, `secs` long at 8 kHz.
+#[cfg(feature = "decode")]
 fn wav_level(secs: f64, amp: f32) -> Bytes {
     let rate = 8_000u32;
     let n = (rate as f64 * secs).round() as usize;
@@ -125,11 +127,13 @@ fn wav_level(secs: f64, amp: f32) -> Bytes {
     Arc::new(b)
 }
 
+#[cfg(feature = "decode")]
 fn audible(duration: f64) -> VoiceSpec {
     VoiceSpec { clip: ClipParams::default(), looping: false, duration, audio: true }
 }
 
 /// First mixed sample of voice `key`, after its audio has decoded.
+#[cfg(feature = "decode")]
 fn first_sample(p: &Player, key: u64) -> f32 {
     assert!(p.wait_loaded(key, std::time::Duration::from_secs(5)), "decode");
     let mut buf = vec![0.0f32; 4];
@@ -137,6 +141,7 @@ fn first_sample(p: &Player, key: u64) -> f32 {
     buf[0]
 }
 
+#[cfg(feature = "decode")]
 #[test]
 fn replacing_the_source_plays_the_new_audio_and_keeps_its_bytes() {
     let mut p = Player::new(None);

@@ -1,3 +1,4 @@
+# Modified by Socratics, 2026: the `media-decode` feature. See MODIFICATIONS.md.
 [package]
 name = "deckcraft-cli"
 version.workspace = true
@@ -12,6 +13,11 @@ workspace = true
 [[bin]]
 name = "deckcraft-cli"
 path = "src/main.rs"
+
+[features]
+default = ["media-decode"]
+# Audio and video decoding (deckcraft-engine's `media-decode`): `media.posterFrame` and playable probes.
+media-decode = ["deckcraft-engine/media-decode"]
 
 [dependencies]
 deckcraft-engine = { workspace = true }

@@ -1,3 +1,4 @@
+# Modified by Socratics, 2026: the tests keep media decoding on (`media-decode`). See MODIFICATIONS.md.
 [package]
 name = "deckcraft-mcp"
 version.workspace = true
@@ -14,3 +15,6 @@ deckcraft-engine = { workspace = true }
 deckcraft-render = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
+
+[dev-dependencies]
+deckcraft-engine = { workspace = true, features = ["media-decode"] }

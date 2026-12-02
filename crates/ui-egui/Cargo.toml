@@ -1,3 +1,4 @@
+# Modified by Socratics, 2026: the `media-decode` feature. See MODIFICATIONS.md.
 [package]
 name = "deckcraft-ui-egui"
 version.workspace = true
@@ -7,6 +8,11 @@ description = "DeckCraft egui frontend (PowerPoint-style UI); swappable — noth
 
 [lints]
 workspace = true
+
+[features]
+default = ["media-decode"]
+# Audio and video playback. Off: a media object shows its poster frame (or a placeholder) and doesn't play.
+media-decode = ["deckcraft-engine/media-decode", "deckcraft-media/decode"]
 
 [dependencies]
 deckcraft-geom = { workspace = true }

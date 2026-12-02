@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: nothing plays in a build without decoders. See MODIFICATIONS.md.
 //! Media playback in the UI host: the [`deckcraft_media::Player`] (audio out + clocks), video
 //! feeds and their textures, the editor's media control bar, and the engine's `media.*` requests.
 
@@ -219,6 +220,11 @@ impl MediaHost {
     /// Start (or resume) shape `id` of presentation `doc_uid` from `from` seconds.
     pub fn play(&mut self, doc_uid: u64, doc: &Presentation, id: ShapeId, clip: &MediaClip, from: Option<f64>, owner: Owner) {
         self.ensure_doc(doc_uid);
+        if !deckcraft_media::DECODE {
+            // No decoders in this build: the shape keeps its poster frame (or placeholder).
+            log::info!("media {id}: {}", deckcraft_media::decode_unavailable());
+            return;
+        }
         let Some(item) = doc.media(clip.media) else { return };
         let bytes = item.data.clone();
         let media_key = Arc::as_ptr(&bytes) as usize;

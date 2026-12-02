@@ -1,20 +1,32 @@
+// Modified by Socratics, 2026: decoding behind the `decode` feature. See MODIFICATIONS.md.
 //! Audio decoding to interleaved f32 PCM.
 //!
 //! Opus (Ogg, WebM / Matroska) uses our own decoder; everything else — MP3, AAC (M4A / MP4 / MOV /
 //! ADTS), ALAC, FLAC, WAV, AIFF, CAF, Vorbis, PCM in MP4 / Matroska — goes through symphonia
-//! (MPL-2.0, used unmodified), with gapless trimming on.
+//! (MPL-2.0, used unmodified), with gapless trimming on. Without the `decode` feature [`decode`]
+//! returns [`MediaError::Unavailable`].
 
+#[cfg(feature = "decode")]
 use std::io::Cursor;
 
+#[cfg(feature = "decode")]
 use symphonia::core::audio::SampleBuffer;
+#[cfg(feature = "decode")]
 use symphonia::core::codecs::{CODEC_TYPE_NULL, DecoderOptions};
+#[cfg(feature = "decode")]
 use symphonia::core::errors::Error as SymError;
+#[cfg(feature = "decode")]
 use symphonia::core::formats::FormatOptions;
+#[cfg(feature = "decode")]
 use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
+#[cfg(feature = "decode")]
 use symphonia::core::meta::MetadataOptions;
+#[cfg(feature = "decode")]
 use symphonia::core::probe::Hint;
 
-use crate::{Bytes, Container, MediaError, Result};
+#[cfg(feature = "decode")]
+use crate::Container;
+use crate::{Bytes, MediaError, Result};
 
 /// Decoded audio: interleaved f32 samples in −1..1.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -24,6 +36,7 @@ pub struct Pcm {
     pub samples: Vec<f32>,
 }
 
+#[cfg(feature = "decode")]
 const MAX_PCM_SAMPLES: usize = 64 * 1024 * 1024;
 
 impl Pcm {
@@ -47,6 +60,7 @@ impl Pcm {
         (self.samples.iter().map(|s| s * s).sum::<f32>() / self.samples.len() as f32).sqrt()
     }
 
+    #[cfg(feature = "decode")]
     fn push_planar(planes: &[Vec<f32>], out: &mut Vec<f32>) {
         let n = planes.iter().map(Vec::len).min().unwrap_or(0);
         let remaining = MAX_PCM_SAMPLES.saturating_sub(out.len());
@@ -61,8 +75,10 @@ impl Pcm {
 }
 
 /// Bytes as a symphonia source without copying them.
+#[cfg(feature = "decode")]
 struct Shared(Bytes);
 
+#[cfg(feature = "decode")]
 impl AsRef<[u8]> for Shared {
     fn as_ref(&self) -> &[u8] {
         &self.0
@@ -70,6 +86,7 @@ impl AsRef<[u8]> for Shared {
 }
 
 /// Decode the audio of `bytes` (an audio file, or the audio track of a video) to PCM.
+#[cfg(feature = "decode")]
 pub fn decode(bytes: &Bytes) -> Result<Pcm> {
     match Container::sniff(bytes) {
         Container::Asf => Err(MediaError::Unsupported("Windows Media Audio (WMA)".into())),
@@ -88,7 +105,14 @@ pub fn decode(bytes: &Bytes) -> Result<Pcm> {
     }
 }
 
+/// [`decode`] in a build without decoders: always [`MediaError::Unavailable`].
+#[cfg(not(feature = "decode"))]
+pub fn decode(_bytes: &Bytes) -> Result<Pcm> {
+    Err(MediaError::Unavailable)
+}
+
 /// Ogg Opus with our decoder; `None` when the file holds no Opus stream.
+#[cfg(feature = "decode")]
 fn decode_ogg_opus(bytes: &Bytes) -> Option<Result<Pcm>> {
     let src: &[u8] = bytes;
     let file = craft_media::ogg::open(src).ok()?;
@@ -125,6 +149,7 @@ fn decode_ogg_opus(bytes: &Bytes) -> Option<Result<Pcm>> {
 }
 
 /// WebM / Matroska Opus with our decoder; `None` when there is no Opus track.
+#[cfg(feature = "decode")]
 fn decode_mkv_opus(bytes: &Bytes) -> Option<Result<Pcm>> {
     let src: &[u8] = bytes;
     let file = craft_media::matroska::open(src).ok()?;
@@ -155,6 +180,7 @@ fn decode_mkv_opus(bytes: &Bytes) -> Option<Result<Pcm>> {
     })())
 }
 
+#[cfg(feature = "decode")]
 fn sym_err(e: SymError) -> MediaError {
     match e {
         SymError::Unsupported(what) => MediaError::Unsupported(what.to_string()),
@@ -164,13 +190,16 @@ fn sym_err(e: SymError) -> MediaError {
 
 /// Runs symphonia, whose demuxers can panic on damaged files (Matroska's EBML reader asserts
 /// its position, for one): the panic becomes a corrupt-file error instead of ending the app.
+#[cfg(feature = "decode")]
 fn contained<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| Err(MediaError::Corrupt("the audio could not be read".into())))
 }
 
 /// Demux errors in a row after which a file is taken to have no more audio.
+#[cfg(feature = "decode")]
 const MAX_DEMUX_ERRORS: u32 = 64;
 
+#[cfg(feature = "decode")]
 fn decode_symphonia(bytes: &Bytes, ext: &str) -> Result<Pcm> {
     let mss = MediaSourceStream::new(Box::new(Cursor::new(Shared(bytes.clone()))), MediaSourceStreamOptions::default());
     let mut hint = Hint::new();
@@ -265,6 +294,7 @@ fn decode_symphonia(bytes: &Bytes, ext: &str) -> Result<Pcm> {
 }
 
 /// Sample rate, channels and frame count from symphonia's container probe (no decoding).
+#[cfg(feature = "decode")]
 pub(crate) fn probe_symphonia(bytes: &Bytes, ext: &str) -> Option<(String, u32, u16, Option<u64>)> {
     let mss = MediaSourceStream::new(Box::new(Cursor::new(Shared(bytes.clone()))), MediaSourceStreamOptions::default());
     let mut hint = Hint::new();
@@ -316,6 +346,7 @@ mod tests {
         assert!((r.at(101, 0) - 0.505).abs() < 1e-3);
     }
 
+    #[cfg(feature = "decode")]
     #[test]
     fn wma_is_reported_unsupported() {
         let mut b = crate::ASF_HEADER.to_vec();

@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: play, toggle and poster frames refused without decoders. See MODIFICATIONS.md.
 //! Media playback (Playback tab, the media control bar, agents): play / pause / stop / seek are
 //! requests the UI host carries out with its player ([`crate::UiRequest::Media`]); the host reports
 //! back through [`Session::media_status`], which `media.info` returns with the probe.
@@ -67,13 +68,20 @@ fn ms_param(p: &Value, key: &str) -> Option<u64> {
     p.get(key).and_then(Value::as_f64).filter(|v| v.is_finite() && *v >= 0.0).map(|v| v as u64)
 }
 
+/// A build without decoders (`media-decode` off) refuses to play.
+fn refuse_without_decoders(cmd: &str) -> Result<()> {
+    if deckcraft_media::DECODE { Ok(()) } else { Err(bad(cmd, deckcraft_media::decode_unavailable())) }
+}
+
 fn play(s: &mut Session, p: &Value) -> Result<Value> {
+    refuse_without_decoders("media.play")?;
     request(s, p, "media.play", "play", ms_param(p, "from"))
 }
 fn pause(s: &mut Session, p: &Value) -> Result<Value> {
     request(s, p, "media.pause", "pause", None)
 }
 fn toggle(s: &mut Session, p: &Value) -> Result<Value> {
+    refuse_without_decoders("media.toggle")?;
     request(s, p, "media.toggle", "toggle", None)
 }
 fn stop(s: &mut Session, p: &Value) -> Result<Value> {
@@ -131,6 +139,7 @@ pub(crate) fn poster_png(bytes: &deckcraft_media::Bytes, ms: u64) -> Option<Vec<
 }
 
 fn poster_frame(s: &mut Session, p: &Value) -> Result<Value> {
+    refuse_without_decoders("media.posterFrame")?;
     let (id, m) = target(s, p, "media.posterFrame")?;
     if !m.video {
         return Err(bad("media.posterFrame", "only videos have poster frames"));

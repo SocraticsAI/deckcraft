@@ -1,13 +1,19 @@
+// Modified by Socratics, 2026: decoders behind the `decode` feature. See MODIFICATIONS.md.
 //! Video decoding: MP4/MOV and WebM/Matroska demuxing, H.264 / HEVC / VP9 / AV1 decoding
-//! (craft-video), RGBA frames and poster frames.
+//! (craft-video), RGBA frames and poster frames. Without the `decode` feature
+//! [`VideoDecoder::open`] (and so every poster frame) returns [`MediaError::Unavailable`].
 
+#[cfg(feature = "decode")]
 use std::collections::VecDeque;
 
 use craft_media::isobmff::CodecConfig;
 use craft_media::matroska::Codec as MkvCodec;
 
+#[cfg(feature = "decode")]
+use crate::Container;
+#[cfg(feature = "decode")]
 use crate::yuv::{self, Matrix, Planes};
-use crate::{Bytes, Container, MediaError, Result};
+use crate::{Bytes, MediaError, Result};
 
 /// A decoded picture, RGBA8 (straight alpha, always opaque), with its presentation time.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,6 +26,7 @@ pub struct Frame {
 }
 
 /// A picture from a codec, before colour conversion; `pts` in track ticks.
+#[cfg(feature = "decode")]
 struct Pic {
     pts: i64,
     width: u32,
@@ -27,6 +34,7 @@ struct Pic {
     rgba: Vec<u8>,
 }
 
+#[cfg(feature = "decode")]
 trait Codec: Send {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<Pic>>;
     fn flush(&mut self) -> Vec<Pic>;
@@ -39,11 +47,13 @@ fn dec_err(e: impl std::fmt::Display) -> MediaError {
 
 // ---------- codecs ----------
 
+#[cfg(feature = "decode")]
 struct H264 {
     avcc: Vec<u8>,
     dec: craft_video::h264::decode::Decoder,
 }
 
+#[cfg(feature = "decode")]
 impl H264 {
     fn new(avcc: Vec<u8>) -> Result<H264> {
         let dec = craft_video::h264::decode::Decoder::from_avcc(&avcc).map_err(dec_err)?;
@@ -69,6 +79,7 @@ impl H264 {
     }
 }
 
+#[cfg(feature = "decode")]
 impl Codec for H264 {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<Pic>> {
         Ok(self.dec.decode(sample, pts).map_err(dec_err)?.into_iter().map(H264::convert).collect())
@@ -84,6 +95,7 @@ impl Codec for H264 {
 }
 
 /// Convert an HEVC / VP9 style picture (planes of u8 or u16 with strides).
+#[cfg(feature = "decode")]
 macro_rules! plane_pic {
     ($p:expr, $Plane:path, $sx:expr, $sy:expr, $matrix:expr, $full:expr, $mono:expr) => {{
         let p = $p;
@@ -118,11 +130,13 @@ macro_rules! plane_pic {
     }};
 }
 
+#[cfg(feature = "decode")]
 struct Hevc {
     hvcc: Vec<u8>,
     dec: craft_video::hevc::decode::Decoder,
 }
 
+#[cfg(feature = "decode")]
 impl Hevc {
     fn new(hvcc: Vec<u8>) -> Result<Hevc> {
         let dec = craft_video::hevc::decode::Decoder::from_hvcc(&hvcc).map_err(dec_err)?;
@@ -136,6 +150,7 @@ impl Hevc {
     }
 }
 
+#[cfg(feature = "decode")]
 impl Codec for Hevc {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<Pic>> {
         Ok(self.dec.decode(sample, pts).map_err(dec_err)?.into_iter().map(Hevc::convert).collect())
@@ -150,10 +165,12 @@ impl Codec for Hevc {
     }
 }
 
+#[cfg(feature = "decode")]
 struct Vp9 {
     dec: craft_video::vp9::decode::Decoder,
 }
 
+#[cfg(feature = "decode")]
 impl Vp9 {
     fn convert(p: craft_video::vp9::decode::Picture) -> Pic {
         let (w, h) = (p.width as usize, p.height as usize);
@@ -182,6 +199,7 @@ impl Vp9 {
     }
 }
 
+#[cfg(feature = "decode")]
 impl Codec for Vp9 {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<Pic>> {
         Ok(self.dec.decode(sample, pts).map_err(dec_err)?.into_iter().map(Vp9::convert).collect())
@@ -194,12 +212,14 @@ impl Codec for Vp9 {
     }
 }
 
+#[cfg(feature = "decode")]
 struct Av1 {
     dec: craft_video::av1::decode::Decoder,
     config_obus: Vec<u8>,
     primed: bool,
 }
 
+#[cfg(feature = "decode")]
 impl Av1 {
     fn convert(p: craft_video::av1::decode::Picture) -> Pic {
         let (w, h) = (p.width as usize, p.height as usize);
@@ -225,6 +245,7 @@ impl Av1 {
     }
 }
 
+#[cfg(feature = "decode")]
 impl Codec for Av1 {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<Pic>> {
         if !self.primed {
@@ -247,6 +268,7 @@ impl Codec for Av1 {
 // ---------- containers ----------
 
 /// The video track's samples in decode order: (pts in ticks, sync).
+#[cfg(feature = "decode")]
 struct Track {
     samples: Vec<(i64, bool)>,
     /// Seconds per tick (num, den).
@@ -256,11 +278,13 @@ struct Track {
     codec: String,
 }
 
+#[cfg(feature = "decode")]
 enum Demux {
     Mp4(Box<craft_media::isobmff::Mp4File>, usize),
     Mkv(Box<craft_media::matroska::MkvFile>, usize),
 }
 
+#[cfg(feature = "decode")]
 impl Demux {
     fn read(&self, bytes: &[u8], i: usize) -> Result<Vec<u8>> {
         match self {
@@ -270,6 +294,7 @@ impl Demux {
     }
 }
 
+#[cfg(feature = "decode")]
 fn open_track(bytes: &[u8]) -> Result<(Demux, Track, Box<dyn Codec>)> {
     match Container::sniff(bytes) {
         Container::Mp4 => {
@@ -367,6 +392,7 @@ pub(crate) fn mkv_codec_name(c: &MkvCodec) -> String {
 }
 
 /// Decodes the video track of a file, frame by frame in presentation order.
+#[cfg(feature = "decode")]
 pub struct VideoDecoder {
     bytes: Bytes,
     demux: Demux,
@@ -382,6 +408,7 @@ pub struct VideoDecoder {
     errors: u32,
 }
 
+#[cfg(feature = "decode")]
 impl VideoDecoder {
     pub fn open(bytes: Bytes) -> Result<VideoDecoder> {
         let (demux, track, codec) = open_track(&bytes)?;
@@ -461,6 +488,34 @@ impl VideoDecoder {
         // Keep the frame on screen at `t`: the one whose pts is the last ≤ t.
         let shown = self.track.samples.iter().map(|s| s.0).filter(|p| *p <= target).max();
         self.skip_before = shown.map(|p| self.secs(p)).unwrap_or(f64::NEG_INFINITY);
+    }
+}
+
+/// [`VideoDecoder`] in a build without decoders: it can't be opened, so none ever exists.
+#[cfg(not(feature = "decode"))]
+pub struct VideoDecoder {
+    never: std::convert::Infallible,
+}
+
+#[cfg(not(feature = "decode"))]
+impl VideoDecoder {
+    pub fn open(_bytes: Bytes) -> Result<VideoDecoder> {
+        Err(MediaError::Unavailable)
+    }
+    pub fn size(&self) -> (u32, u32) {
+        match self.never {}
+    }
+    pub fn codec(&self) -> &str {
+        match self.never {}
+    }
+    pub fn frame_count(&self) -> usize {
+        match self.never {}
+    }
+    pub fn next_frame(&mut self) -> Result<Option<Frame>> {
+        match self.never {}
+    }
+    pub fn seek(&mut self, _t: f64) {
+        match self.never {}
     }
 }
 

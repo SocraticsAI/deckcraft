@@ -29,3 +29,14 @@ touch carries a notice on its first line.
    browser acting on it. Files: `crates/ui-egui/src/app.rs`, `crates/ui-egui/src/app/keys.rs`, `crates/ui-egui/src/lib.rs`, `crates/ui-egui/src/menus.rs`, `crates/ui-egui/tests/host_keys.rs`. Not proposed upstream.
 5. **`push_undo` public** (2026). `deckcraft_engine::push_undo` is public so a host can fold several commands into
    one undo step. Files: `crates/engine/src/lib.rs`. Not proposed upstream.
+6. **`media-decode` feature** (2026). Audio and video decoding is optional: `deckcraft-media`'s `decode` feature
+   (symphonia, craft-video, craft-audio) and `media-decode` on `deckcraft-engine`, `deckcraft-ui-egui`, `deckcraft`,
+   `deckcraft-web` and `deckcraft-cli`, all on by default, so upstream builds are unchanged. The workspace
+   dependencies on `deckcraft-media`, `deckcraft-engine` and `deckcraft-ui-egui` set `default-features = false` and each
+   member asks for the feature (the pptx, ppt and mcp tests keep it on). Off, none of the three decoders is in the
+   graph: media bytes are kept and saved unchanged, probing reads the container headers alone and reports nothing
+   decodable, every decode path (`audio::decode`, `VideoDecoder::open`, `VideoFeed::new`, poster frames) returns
+   `MediaError::Unavailable` ("playback is not available in this build", `decode_unavailable()`), `media.play`,
+   `media.toggle` and `media.posterFrame` are refused, inserting media warns that it can't be played, and the UI
+   host starts nothing, so a media object shows its poster frame or the renderer's placeholder.
+   Files: `Cargo.toml`, `apps/deckcraft/Cargo.toml`, `apps/deckcraft-cli/Cargo.toml`, `apps/deckcraft-web/Cargo.toml`, `crates/engine/Cargo.toml`, `crates/engine/src/cmd/insert/picture.rs`, `crates/engine/src/cmd/media.rs`, `crates/engine/tests/media_kept.rs`, `crates/mcp/Cargo.toml`, `crates/media/Cargo.toml`, `crates/media/src/audio.rs`, `crates/media/src/lib.rs`, `crates/media/src/player/tests.rs`, `crates/media/src/probe.rs`, `crates/media/src/video.rs`, `crates/media/tests/it/main.rs`, `crates/media/tests/no_decode.rs`, `crates/ppt/Cargo.toml`, `crates/pptx/Cargo.toml`, `crates/ui-egui/Cargo.toml`, `crates/ui-egui/src/media.rs`. Not proposed upstream.

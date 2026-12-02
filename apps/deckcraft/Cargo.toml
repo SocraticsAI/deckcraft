@@ -1,3 +1,4 @@
+# Modified by Socratics, 2026: the `media-decode` feature. See MODIFICATIONS.md.
 [package]
 name = "deckcraft"
 version.workspace = true
@@ -9,6 +10,11 @@ default-run = "deckcraft"
 
 [lints]
 workspace = true
+
+[features]
+default = ["media-decode"]
+# Audio and video playback (deckcraft-ui-egui's `media-decode`).
+media-decode = ["deckcraft-ui-egui/media-decode"]
 
 [dependencies]
 deckcraft-engine = { workspace = true }

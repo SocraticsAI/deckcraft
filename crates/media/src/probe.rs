@@ -1,5 +1,7 @@
+// Modified by Socratics, 2026: probing without decoders (the `decode` feature). See MODIFICATIONS.md.
 //! Media probing: container, duration, audio and video stream parameters — without decoding
-//! (except for audio files whose container doesn't state a length).
+//! (except for audio files whose container doesn't state a length). Without the `decode` feature
+//! nothing is `decodable` and a plain audio file is described by its container alone.
 
 use crate::video::{codec_name, mkv_codec_name};
 use crate::{ASF_HEADER, Bytes, Container, MediaError, Result};
@@ -69,6 +71,11 @@ pub fn probe_headers(bytes: &Bytes) -> Result<MediaInfo> {
         Container::Ogg => probe_ogg(bytes).unwrap_or_else(|| MediaInfo { container: "ogg", ..Default::default() }),
         _ => MediaInfo { container: c.name(), ..Default::default() },
     };
+    #[cfg(not(feature = "decode"))]
+    if info.audio.is_none() && info.video.is_none() {
+        info.audio = Some(header_only_audio(c)?);
+    }
+    #[cfg(feature = "decode")]
     if info.audio.is_none() && info.video.is_none() || info.audio.as_ref().is_some_and(|a| a.sample_rate == 0) {
         // Plain audio files (and anything our demuxers didn't describe): symphonia's probe.
         // Symphonia opens an MP4 wherever its probe finds an `ftyp` (after leading ID3v2 tags too); other known containers (a WAV's audio bytes can spell an `ftyp`) skip the check.
@@ -90,6 +97,23 @@ pub fn probe_headers(bytes: &Bytes) -> Result<MediaInfo> {
     Ok(info)
 }
 
+/// A plain audio file in a build without symphonia: its kind from the container, nothing more.
+#[cfg(not(feature = "decode"))]
+fn header_only_audio(c: Container) -> Result<AudioInfo> {
+    let codec = match c {
+        Container::Wav => "WAV",
+        Container::Aiff => "AIFF",
+        Container::Caf => "CAF",
+        Container::Flac => "FLAC",
+        Container::Mp3 => "MP3",
+        Container::Adts => "AAC",
+        Container::Ogg => "Ogg",
+        _ => return Err(MediaError::Unsupported("this kind of media file".into())),
+    };
+    Ok(AudioInfo { codec: codec.into(), ..Default::default() })
+}
+
+#[cfg(feature = "decode")]
 fn codec_label(short: &str) -> String {
     match short {
         "mp3" => "MP3".into(),
@@ -116,7 +140,8 @@ fn probe_mp4(bytes: &Bytes) -> Result<MediaInfo> {
         let secs = if t.timescale > 0 { t.duration as f64 / t.timescale as f64 } else { 0.0 };
         if let Some(e) = t.entries.first() {
             let (w, h) = e.video.as_ref().map(|v| (v.width as u32, v.height as u32)).unwrap_or((t.width, t.height));
-            let decodable = matches!(e.codec, CodecConfig::Avc(_) | CodecConfig::Hevc(_) | CodecConfig::Vp9(_) | CodecConfig::Av1(_));
+            let decodable =
+                crate::DECODE && matches!(e.codec, CodecConfig::Avc(_) | CodecConfig::Hevc(_) | CodecConfig::Vp9(_) | CodecConfig::Av1(_));
             let frames = t.samples.len() as u64;
             info.video = Some(VideoInfo {
                 codec: codec_name(&e.codec),
@@ -133,8 +158,8 @@ fn probe_mp4(bytes: &Bytes) -> Result<MediaInfo> {
         let t = &f.tracks[ti];
         if let Some(e) = t.entries.first() {
             let (rate, channels) = e.audio.as_ref().map(|a| (a.sample_rate.round() as u32, a.channels as u16)).unwrap_or((0, 0));
-            let decodable =
-                matches!(e.codec, CodecConfig::Aac(_) | CodecConfig::Mp3 | CodecConfig::Pcm(_) | CodecConfig::Alac { .. } | CodecConfig::Flac(_));
+            let decodable = crate::DECODE
+                && matches!(e.codec, CodecConfig::Aac(_) | CodecConfig::Mp3 | CodecConfig::Pcm(_) | CodecConfig::Alac { .. } | CodecConfig::Flac(_));
             info.audio = Some(AudioInfo { codec: codec_name(&e.codec), sample_rate: rate, channels, decodable });
         }
         if t.timescale > 0 {
@@ -160,7 +185,7 @@ fn probe_mkv(bytes: &Bytes) -> Result<MediaInfo> {
             _ if dur > 0.0 => frames as f64 / dur,
             _ => 0.0,
         };
-        let decodable = matches!(t.codec, Codec::Avc { .. } | Codec::Hevc { .. } | Codec::Vp9 { .. } | Codec::Av1 { .. });
+        let decodable = crate::DECODE && matches!(t.codec, Codec::Avc { .. } | Codec::Hevc { .. } | Codec::Vp9 { .. } | Codec::Av1 { .. });
         info.video = Some(VideoInfo { codec: mkv_codec_name(&t.codec), width: w, height: h, fps, frames, decodable });
     }
     if let Some(t) = f.tracks.iter().find(|t| t.kind == TrackKind::Audio) {
@@ -170,8 +195,8 @@ fn probe_mkv(bytes: &Bytes) -> Result<MediaInfo> {
             .map(|a| (a.output_sampling_frequency.unwrap_or(a.sampling_frequency).round() as u32, a.channels as u16))
             .unwrap_or((0, 0));
         let rate = if matches!(t.codec, Codec::Opus { .. }) { 48_000 } else { rate };
-        let decodable =
-            matches!(t.codec, Codec::Opus { .. } | Codec::Vorbis { .. } | Codec::Aac { .. } | Codec::Flac { .. } | Codec::Mp3 | Codec::Pcm { .. });
+        let decodable = crate::DECODE
+            && matches!(t.codec, Codec::Opus { .. } | Codec::Vorbis { .. } | Codec::Aac { .. } | Codec::Flac { .. } | Codec::Mp3 | Codec::Pcm { .. });
         info.audio = Some(AudioInfo { codec: mkv_codec_name(&t.codec), sample_rate: rate, channels, decodable });
     }
     Ok(info)
@@ -182,14 +207,33 @@ fn probe_ogg(bytes: &Bytes) -> Option<MediaInfo> {
     let f = craft_media::ogg::open(src).ok()?;
     let s = f.stream_of(craft_media::ogg::Codec::Opus)?;
     let st = f.streams.get(s)?;
-    let head = craft_audio::opus::OpusHead::parse(st.headers.first()?).ok()?;
-    let timing = craft_media::ogg::OpusTiming::of(st, head.pre_skip as u32);
+    let (channels, pre_skip) = opus_head(st.headers.first()?)?;
+    let timing = craft_media::ogg::OpusTiming::of(st, pre_skip);
     Some(MediaInfo {
         container: "ogg",
         duration_ms: ms(timing.total as f64 / 48_000.0),
-        audio: Some(AudioInfo { codec: "Opus".into(), sample_rate: 48_000, channels: head.channels as u16, decodable: true }),
+        audio: Some(AudioInfo { codec: "Opus".into(), sample_rate: 48_000, channels, decodable: crate::DECODE }),
         video: None,
     })
+}
+
+/// The channel count and pre-skip of an `OpusHead` packet.
+#[cfg(feature = "decode")]
+fn opus_head(b: &[u8]) -> Option<(u16, u32)> {
+    let head = craft_audio::opus::OpusHead::parse(b).ok()?;
+    Some((head.channels as u16, head.pre_skip as u32))
+}
+
+/// [`opus_head`] without craft-audio: `OpusHead` (8 bytes), version, channel count, pre-skip
+/// (u16 LE) — RFC 7845 §5.1.
+#[cfg(not(feature = "decode"))]
+fn opus_head(b: &[u8]) -> Option<(u16, u32)> {
+    if !b.starts_with(b"OpusHead") {
+        return None;
+    }
+    let channels = *b.get(9)?;
+    let pre_skip = u16::from_le_bytes([*b.get(10)?, *b.get(11)?]);
+    (channels > 0).then_some((u16::from(channels), u32::from(pre_skip)))
 }
 
 /// Windows Media (ASF): enough of the header to describe the file. We have no WMA/WMV decoder.

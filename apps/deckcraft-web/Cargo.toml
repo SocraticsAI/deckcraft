@@ -1,3 +1,4 @@
+# Modified by Socratics, 2026: the `media-decode` feature. See MODIFICATIONS.md.
 [package]
 name = "deckcraft-web"
 description = "DeckCraft in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
@@ -12,6 +13,11 @@ workspace = true
 [[bin]]
 name = "deckcraft-web"
 path = "src/main.rs"
+
+[features]
+default = ["media-decode"]
+# Audio and video playback (deckcraft-ui-egui's `media-decode`).
+media-decode = ["deckcraft-ui-egui/media-decode"]
 
 [dependencies]
 deckcraft-engine = { workspace = true }

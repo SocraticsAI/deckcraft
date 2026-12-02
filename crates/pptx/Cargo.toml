@@ -1,3 +1,4 @@
+# Modified by Socratics, 2026: the tests keep media decoding on (`media-decode`). See MODIFICATIONS.md.
 [package]
 name = "deckcraft-pptx"
 version.workspace = true
@@ -20,7 +21,7 @@ deckcraft-color = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-deckcraft-engine = { workspace = true }
+deckcraft-engine = { workspace = true, features = ["media-decode"] }
 serde_json = { workspace = true }
 deckcraft-color = { workspace = true }
 deckcraft-geom = { workspace = true }

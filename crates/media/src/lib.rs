@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: decoding behind the `decode` feature. See MODIFICATIONS.md.
 //! DeckCraft media: everything between embedded media bytes and the speakers / the screen.
 //!
 //! - [`probe`]: container, duration, audio channels / sample rate, video size / frame rate.
@@ -13,16 +14,22 @@
 //!
 //! Layer L2: depends only on the codec crates, never on the model or the UI. Builds for
 //! `wasm32-unknown-unknown` (no threads there: decoding runs inline).
+//!
+//! Without the `decode` feature (on by default) none of the decoders is compiled in: media bytes
+//! are kept and probed from their container headers, and every playback path returns
+//! [`decode_unavailable`].
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
 pub mod audio;
 pub mod clip;
 pub mod feed;
+#[cfg(feature = "decode")]
 mod mp4guard;
 pub mod player;
 pub mod probe;
 pub mod video;
+#[cfg(feature = "decode")]
 mod yuv;
 
 use std::sync::Arc;
@@ -45,6 +52,17 @@ pub enum MediaError {
     Corrupt(String),
     #[error("the file has no {0}")]
     Missing(&'static str),
+    /// This build has no decoders (the `decode` feature is off).
+    #[error("playback is not available in this build")]
+    Unavailable,
+}
+
+/// This build decodes audio and video (the `decode` feature).
+pub const DECODE: bool = cfg!(feature = "decode");
+
+/// The message every playback path returns when this build has no decoders.
+pub fn decode_unavailable() -> String {
+    MediaError::Unavailable.to_string()
 }
 
 pub type Result<T> = std::result::Result<T, MediaError>;

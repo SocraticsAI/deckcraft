@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: the insert warning in a build without decoders. See MODIFICATIONS.md.
 use super::{
     EngineError, MediaClip, NO_ID_SPACE, PictureFill, Result, Session, Shape, ShapeKind, Value, Xfrm, add_shape, bad, base64_decode, default_rect,
     json, rect_param, str_param, xfrm_of,
@@ -183,7 +184,9 @@ fn media(s: &mut Session, p: &Value, video: bool) -> Result<Value> {
         Err(_) => (0, 0, 0, false),
     };
     let decodable_video = info.as_ref().is_ok_and(|i| i.video.as_ref().is_some_and(|v| v.decodable));
-    let warning = if !playable {
+    let warning = if !deckcraft_media::DECODE {
+        Some(format!("{name} was inserted, but it can't be played: {}", deckcraft_media::decode_unavailable()))
+    } else if !playable {
         Some(match &info {
             Ok(i) => {
                 let codecs: Vec<&str> = i.audio.iter().map(|a| a.codec.as_str()).chain(i.video.iter().map(|v| v.codec.as_str())).collect();
