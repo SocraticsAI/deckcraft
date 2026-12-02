@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! PDF export.
 //!
 //! Each slide is drawn by the DeckCraft renderer at print resolution (so the PDF looks exactly like
@@ -168,8 +169,8 @@ fn export_inner(pres: &Presentation, opts: &PdfOptions) -> Result<Vec<u8>> {
     }
     let title = opts.title.clone().unwrap_or_else(|| pres.props.title.clone());
     let metadata = Metadata {
-        creator: "DeckCraft".into(),
-        producer: "DeckCraft".into(),
+        creator: deckcraft_model::brand::name().into(),
+        producer: deckcraft_model::brand::name().into(),
         title: (!title.trim().is_empty()).then_some(title),
         authors: if pres.props.author.trim().is_empty() { Vec::new() } else { vec![pres.props.author.clone()] },
         ..Default::default()

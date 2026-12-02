@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! Original starter presentations for File › New.
 //!
 //! Each deck is a few slides of our own text on one of our themes. Nothing here is copied from
@@ -209,7 +210,7 @@ pub fn build(name: &str, size: Size) -> Result<Presentation> {
     })?;
     let theme = deckcraft_model::theme::builtin_themes()
         .into_iter()
-        .find(|t| t.name.eq_ignore_ascii_case(starter.theme))
+        .find(|t| deckcraft_model::theme::builtin_name_matches(&t.name, starter.theme))
         .ok_or_else(|| bad("file.new", format!("template `{}` names a missing theme `{}`", starter.name, starter.theme)))?;
     let mut doc = defaults::blank_presentation(size, theme, false);
     for seed in starter.slides {

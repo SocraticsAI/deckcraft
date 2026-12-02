@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! Programmatic control of the running app (agents, tests, MCP `--connect`).
 //!
 //! Methods (JSON lines over the host's transport, see `docs/control-protocol.md`):
@@ -81,7 +82,7 @@ fn wrap(r: Result<Value, String>) -> Outcome {
 pub fn all_commands(app: &SlideApp) -> Value {
     let mut v: Vec<Value> = app.session.commands().into_iter().map(|c| serde_json::to_value(c).unwrap_or_default()).collect();
     for (id, label, sc, params) in crate::UI_COMMANDS {
-        v.push(json!({"id": id, "label": label, "shortcut": sc, "params": params, "enabled": true, "ui": true}));
+        v.push(json!({"id": id, "label": crate::menus::branded(label), "shortcut": sc, "params": params, "enabled": true, "ui": true}));
     }
     Value::Array(v)
 }

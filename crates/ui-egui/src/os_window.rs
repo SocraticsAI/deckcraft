@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! The app id every DeckCraft OS window carries, so docks show the DeckCraft icon on them and
 //! Wayland compositors' window rules can match them.
 
@@ -39,10 +40,10 @@ pub fn app_id() -> &'static str {
     id_for(identity())
 }
 
-pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+pub fn name_for(identity: LaunchIdentity) -> String {
     match identity {
-        LaunchIdentity::Stable => "DeckCraft",
-        LaunchIdentity::NightlyV1 => "DeckCraft Nightly",
+        LaunchIdentity::Stable => deckcraft_model::brand::name().to_string(),
+        LaunchIdentity::NightlyV1 => format!("{} Nightly", deckcraft_model::brand::name()),
     }
 }
 

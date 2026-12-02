@@ -1,10 +1,11 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! The compiled channel, shared by the About dialog and the window name. The build script sets
 //! `cfg(deckcraft_nightly_v1)` and `DECKCRAFT_BUILT_VERSION` from `DECKCRAFT_BUILD_CHANNEL`, the
 //! same switch the app crate's build script reads, so both crates agree in one build.
 
 /// The display name: the same string the Launcher and the macOS bundle use.
-pub const fn app_name() -> &'static str {
-    if is_nightly() { "DeckCraft Nightly" } else { "DeckCraft" }
+pub fn app_name() -> String {
+    if is_nightly() { format!("{} Nightly", deckcraft_model::brand::name()) } else { deckcraft_model::brand::name().to_string() }
 }
 
 pub const fn is_nightly() -> bool {

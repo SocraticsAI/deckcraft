@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 use super::{
     Arc, Result, Session, Value, bad, builtin_color_schemes, builtin_font_schemes, builtin_format_schemes, json, master_index, ok, str_param,
 };
@@ -111,7 +112,7 @@ fn next_scheme(
 ) -> Result<deckcraft_color::ColorScheme> {
     let mut next = current.clone();
     if let Some(name) = given {
-        if let Some(builtin) = builtin_color_schemes().into_iter().find(|c| c.name.eq_ignore_ascii_case(name)) {
+        if let Some(builtin) = builtin_color_schemes().into_iter().find(|c| deckcraft_model::theme::builtin_name_matches(&c.name, name)) {
             next = builtin;
         } else if slots.is_none() {
             return Err(bad("design.colors", format!("no colour scheme `{name}`")));
@@ -198,7 +199,7 @@ fn next_font_scheme(
 ) -> Result<deckcraft_model::theme::FontScheme> {
     let mut next = current.clone();
     if let Some(name) = given {
-        let replaced = if let Some(builtin) = builtin_font_schemes().into_iter().find(|f| f.name.eq_ignore_ascii_case(name)) {
+        let replaced = if let Some(builtin) = builtin_font_schemes().into_iter().find(|f| deckcraft_model::theme::builtin_name_matches(&f.name, name)) {
             next = builtin;
             true
         } else {
@@ -237,7 +238,7 @@ pub(super) fn effects(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_param(p, "name").ok_or_else(|| bad("design.effects", "missing `name`"))?;
     let scheme = builtin_format_schemes()
         .into_iter()
-        .find(|f| f.name.eq_ignore_ascii_case(name))
+        .find(|f| deckcraft_model::theme::builtin_name_matches(&f.name, name))
         .ok_or_else(|| bad("design.effects", format!("no effect scheme `{name}`")))?;
     let stored = scheme.name.clone();
     let same = {

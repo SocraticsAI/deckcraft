@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! PPTX import and export: Office Open XML PresentationML / DrawingML, delegated to the shared
 //! `craft-pptx` crate.
 //!
@@ -64,7 +65,7 @@ impl craft_pptx::Defaults for DeckDefaults {
     }
 
     fn application(&self) -> &str {
-        "DeckCraft"
+        deckcraft_model::brand::name()
     }
 }
 

@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 use super::{
     Bullet, Effects, Fill, Line, ParaProps, Result, RunProps, Session, Shape, Strike, Value, bad, base64_decode, bool_or, current_para, current_run,
     ed, edit_shapes, format_run, ids_param, json, ok, resolve, str_param,
@@ -132,7 +133,7 @@ pub(super) fn font_add(_s: &mut Session, p: &Value) -> Result<Value> {
     }
     let faces = deckcraft_fonts::FontDb::global().add_font(data);
     if faces == 0 {
-        return Err(bad("font.add", "not a font DeckCraft can read (or already added)"));
+        return Err(bad("font.add", format!("not a font {} can read (or already added)", deckcraft_model::brand::name())));
     }
     Ok(json!({"faces": faces}))
 }

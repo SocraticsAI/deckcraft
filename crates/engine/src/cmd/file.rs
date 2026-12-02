@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! File menu: new, open, save, export, close, properties.
 
 use std::collections::HashMap;
@@ -77,7 +78,7 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 fn theme_named(name: &str) -> Option<deckcraft_model::Theme> {
-    deckcraft_model::theme::builtin_themes().into_iter().find(|t| t.name.eq_ignore_ascii_case(name))
+    deckcraft_model::theme::builtin_themes().into_iter().find(|t| deckcraft_model::theme::builtin_name_matches(&t.name, name))
 }
 
 fn slide_size(p: &Value) -> deckcraft_geom::Size {
@@ -166,12 +167,12 @@ fn open_other(name: &str, bytes: &[u8]) -> Result<(Presentation, Vec<String>, Ve
         return Ok((p, lost_slides, warnings));
     }
     if deckcraft_pptx::is_encrypted(bytes) {
-        return Err(EngineError::Other(format!("{name} is password-protected. DeckCraft can't open password-protected presentations yet.")));
+        return Err(EngineError::Other(format!("{name} is password-protected. {} can't open password-protected presentations yet.", deckcraft_model::brand::name())));
     }
     if deckcraft_ppt::sniff(bytes) {
         let (mut p, lost) = deckcraft_ppt::import_checked(bytes).map_err(|e| match e {
             deckcraft_ppt::PptError::Encrypted => {
-                EngineError::Other(format!("{name} is password-protected. DeckCraft can't open password-protected presentations yet."))
+                EngineError::Other(format!("{name} is password-protected. {} can't open password-protected presentations yet.", deckcraft_model::brand::name()))
             }
             other => EngineError::Other(format!("{name}: {other}")),
         })?;
@@ -195,7 +196,7 @@ fn open_other(name: &str, bytes: &[u8]) -> Result<(Presentation, Vec<String>, Ve
         }
         return Ok((p, vec![], vec![]));
     }
-    Err(EngineError::Other(format!("{name}: not a presentation DeckCraft can read")))
+    Err(EngineError::Other(format!("{name}: not a presentation {} can read", deckcraft_model::brand::name())))
 }
 
 /// Fill in each audio and video clip's length and picture size from its bytes: a `.pptx` doesn't

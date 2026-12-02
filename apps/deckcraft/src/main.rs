@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! DeckCraft desktop app.
 //!
 //! Usage: `deckcraft [--control <port>] [--sample] [--show] [files…]`
@@ -402,7 +403,7 @@ fn main() -> eframe::Result {
         nightly_session::finish_once(&exit_session, exit_notice.load(std::sync::atomic::Ordering::Relaxed));
     }));
     let result = eframe::run_native(
-        deckcraft_ui_egui::os_window::name_for(deckcraft_ui_egui::os_window::identity()),
+        &deckcraft_ui_egui::os_window::name_for(deckcraft_ui_egui::os_window::identity()),
         options,
         Box::new(move |cc| {
             deckcraft_ui_egui::framework::install(&cc.egui_ctx, x11)?;

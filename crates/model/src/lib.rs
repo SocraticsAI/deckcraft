@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: add the brand module. See MODIFICATIONS.md.
 //! The DeckCraft document model.
 //!
 //! A [`Presentation`] has slide masters (each with a theme and layouts) and slides. Each slide
@@ -9,6 +10,7 @@
 
 pub mod anim;
 pub mod bidi;
+pub mod brand;
 pub mod chart;
 pub mod defaults;
 pub mod edit;

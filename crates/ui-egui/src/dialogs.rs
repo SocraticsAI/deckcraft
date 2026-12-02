@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 //! Dialogs (Insert Table, Slide Size, Font, Paragraph, Tabs, Header & Footer, Hyperlink, Set Up Show, Zoom, …) and the
 //! About window. The start screen is File › Home (`backstage.rs`).
 
@@ -29,8 +30,8 @@ impl Dialog {
     }
 }
 
-fn title(id: &str) -> &'static str {
-    match id {
+fn title(id: &str) -> std::borrow::Cow<'static, str> {
+    let fixed: &'static str = match id {
         "table" => "Insert Table",
         "slideSize" => "Slide Size",
         "sizePosition" => "Size and Position",
@@ -48,7 +49,7 @@ fn title(id: &str) -> &'static str {
         "paragraph" => "Paragraph",
         "tabs" => "Tabs",
         "font" => "Font",
-        "about" => "About DeckCraft",
+        "about" => return format!("About {}", deckcraft_model::brand::name()).into(),
         "preferences" => "Preferences",
         "autocorrect" => "AutoCorrect",
         "gridOptions" => "Grid Options",
@@ -70,11 +71,12 @@ fn title(id: &str) -> &'static str {
         "smartart" => "Choose a Diagram Graphic",
         "bullets" => "Bullets and Numbering",
         "action" => "Action Settings",
-        "quit" => "DeckCraft",
+        "quit" => return deckcraft_model::brand::name().into(),
         "themeColors" => "Create New Theme Colors",
         "themeFonts" => "Create New Theme Fonts",
-        _ => "DeckCraft",
-    }
+        _ => return deckcraft_model::brand::name().into(),
+    };
+    fixed.into()
 }
 
 /// Render the active dialog, clearing it when dismissed and preserving or restoring application

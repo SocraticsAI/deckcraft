@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: route the product name through brand. See MODIFICATIONS.md.
 use super::files::{place_row, square_button};
 use super::info::SAVE_TYPES;
 use super::{
@@ -81,14 +82,12 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                 app.print_pdf(print_params(bs, s));
             }
             ui.add_space(6.0);
-            dim(
-                ui,
-                if app.services.pick_save.is_some() {
-                    "DeckCraft prints through a PDF: it opens in your PDF viewer, where you choose the printer."
-                } else {
-                    "DeckCraft prints through a PDF: it downloads, ready to print from your browser or PDF viewer."
-                },
-            );
+            let how = if app.services.pick_save.is_some() {
+                "it opens in your PDF viewer, where you choose the printer."
+            } else {
+                "it downloads, ready to print from your browser or PDF viewer."
+            };
+            dim(ui, &format!("{} prints through a PDF: {how}", deckcraft_model::brand::name()));
             ui.add_space(14.0);
             heading(ui, "Settings");
             let scope = match bs.print_scope {
