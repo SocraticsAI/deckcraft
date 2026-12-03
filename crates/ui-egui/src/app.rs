@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: host chrome switches and restyle. See MODIFICATIONS.md.
+// Modified by Socratics, 2026: host chrome switches (incl. ribbon) and restyle. See MODIFICATIONS.md.
 use super::clock::{monotonic_secs, now_ms};
 use super::ime_hooks::ime_in_ui_pass_key;
 use super::services::{InboxEvent, Services};
@@ -335,7 +335,9 @@ impl SlideApp {
             ribbon::title_bar(self, ui);
         }
         if self.backstage.is_none() && self.session.active().is_some() {
-            ribbon::show(self, ui);
+            if self.chrome.ribbon {
+                ribbon::show(self, ui);
+            }
             status::status_bar(self, ui);
         }
         let now = ui.input(|i| i.time);

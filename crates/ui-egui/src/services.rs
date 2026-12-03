@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: host chrome switches. See MODIFICATIONS.md.
+// Modified by Socratics, 2026: host chrome switches (incl. ribbon). See MODIFICATIONS.md.
 pub type ReadFn = Box<dyn Fn(&str) -> Result<Vec<u8>, String>>;
 
 pub type WriteFn = Box<dyn FnMut(&str, &[u8]) -> Result<(), String>>;
@@ -91,11 +91,14 @@ pub struct Chrome {
     pub about: bool,
     /// The command palette (`app.palette`, Ctrl+Shift+P) and Preferences (`app.preferences`, Ctrl+,).
     pub palette: bool,
+    /// The ribbon: tab row and body, and the quick access toolbar in the title bar. Off, the slide canvas takes the
+    /// space; the status bar, menus, shortcuts, panes and thumbnails stay. (DeckCraft has no keytips.)
+    pub ribbon: bool,
 }
 
 impl Default for Chrome {
     fn default() -> Self {
-        Chrome { title_bar: true, backstage: true, about: true, palette: true }
+        Chrome { title_bar: true, backstage: true, about: true, palette: true, ribbon: true }
     }
 }
 

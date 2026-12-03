@@ -7,7 +7,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
 
-const HIDDEN: Chrome = Chrome { title_bar: false, backstage: false, about: false, palette: false };
+const HIDDEN: Chrome = Chrome { title_bar: false, backstage: false, about: false, palette: false, ribbon: true };
 
 fn app(chrome: Chrome) -> SlideApp {
     let mut app = SlideApp::new(Session::new(), Services::default());
@@ -98,7 +98,7 @@ fn hidden_about_and_palette_leave_the_menu_tree() {
 
 #[test]
 fn defaults_keep_everything() {
-    assert_eq!(Chrome::default(), Chrome { title_bar: true, backstage: true, about: true, palette: true });
+    assert_eq!(Chrome::default(), Chrome { title_bar: true, backstage: true, about: true, palette: true, ribbon: true });
 }
 
 #[test]
@@ -166,4 +166,36 @@ fn a_shown_file_tab_has_no_options_when_the_palette_is_hidden() {
     let h = file_tab(Chrome { palette: false, ..Chrome::default() });
     assert!(h.query_all_by_label("Options").next().is_none(), "Options opens Preferences, so it goes with it");
     assert!(h.query_all_by_label("About").next().is_some(), "About stays");
+}
+
+#[test]
+fn hidden_ribbon_takes_tabs_body_and_quick_access_out() {
+    let shown = with_presentation(Chrome::default());
+    assert!(shown.query_by_label("Home").is_some(), "upstream shows the ribbon tabs");
+    assert!(shown.query_by_label("Customize Quick Access Toolbar").is_some(), "upstream shows the quick access toolbar");
+    let h = with_presentation(Chrome { ribbon: false, ..Chrome::default() });
+    for tab in ["Home", "Insert", "File", "View"] {
+        assert!(h.query_by_label(tab).is_none(), "{tab} tab is hidden");
+    }
+    assert!(h.query_by_label("Customize Quick Access Toolbar").is_none(), "the quick access toolbar is hidden");
+    assert!(h.query_by_label("Window title bar").is_some(), "the title bar stays");
+    assert!(h.query_by_label(SEARCH).is_some(), "Search stays");
+}
+
+#[test]
+fn hidden_ribbon_leaves_shortcuts_and_commands_alone() {
+    let mut h = with_presentation(Chrome { ribbon: false, ..Chrome::default() });
+    h.key_press_modifiers(Modifiers::ALT, Key::F);
+    h.run_steps(2);
+    assert!(h.state().backstage_open(), "Alt+F is a shortcut, not the ribbon");
+    assert!(h.state_mut().run("app.palette", json!({})).is_ok(), "commands still run");
+}
+
+#[test]
+fn the_ribbon_switch_is_independent_of_the_others() {
+    let h = with_presentation(Chrome { title_bar: false, backstage: false, about: false, palette: false, ribbon: true });
+    assert!(h.query_by_label("Home").is_some(), "the ribbon stays when everything else is hidden");
+    assert!(h.query_by_label("Window title bar").is_none());
+    let h = with_presentation(Chrome { ribbon: false, ..Chrome::default() });
+    assert!(h.query_by_label("Window title bar").is_some() && h.state().chrome.about && h.state().chrome.palette);
 }

@@ -40,3 +40,7 @@ touch carries a notice on its first line.
    `media.toggle` and `media.posterFrame` are refused, inserting media warns that it can't be played, and the UI
    host starts nothing, so a media object shows its poster frame or the renderer's placeholder.
    Files: `Cargo.toml`, `apps/deckcraft/Cargo.toml`, `apps/deckcraft-cli/Cargo.toml`, `apps/deckcraft-web/Cargo.toml`, `crates/engine/Cargo.toml`, `crates/engine/src/cmd/insert/picture.rs`, `crates/engine/src/cmd/media.rs`, `crates/engine/tests/media_kept.rs`, `crates/mcp/Cargo.toml`, `crates/media/Cargo.toml`, `crates/media/src/audio.rs`, `crates/media/src/lib.rs`, `crates/media/src/player/tests.rs`, `crates/media/src/probe.rs`, `crates/media/src/video.rs`, `crates/media/tests/it/main.rs`, `crates/media/tests/no_decode.rs`, `crates/ppt/Cargo.toml`, `crates/pptx/Cargo.toml`, `crates/ui-egui/Cargo.toml`, `crates/ui-egui/src/media.rs`. Not proposed upstream.
+7. **Ribbon switch** (2026). `Chrome::ribbon` (default true) hides the ribbon (tab row and body) and the quick access
+   toolbar in the title bar; the canvas takes the space. The status bar, menus, shortcuts (Alt+F included; DeckCraft has
+   no keytips), panes and thumbnails stay, and it is independent of the other switches.
+   Files: `crates/ui-egui/src/app.rs`, `crates/ui-egui/src/ribbon/title_bar.rs`, `crates/ui-egui/src/services.rs`, `crates/ui-egui/tests/host_chrome.rs`. Not proposed upstream.

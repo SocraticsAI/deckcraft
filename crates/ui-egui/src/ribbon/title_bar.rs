@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: route the product name through brand; Search follows the host's palette switch. See MODIFICATIONS.md.
+// Modified by Socratics, 2026: route the product name through brand; Search follows the host's palette switch; the quick access toolbar follows the ribbon switch. See MODIFICATIONS.md.
 use super::{Align2, Icon, Rect, Sense, SlideApp, Tokens, Ui, icon_toggle, json, pos2, theme, vec2};
 
 pub const TITLE_H: f32 = 38.0;
@@ -54,7 +54,9 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut Ui) {
         child.spacing_mut().item_spacing.x = 2.0;
         let has_doc = app.session.active().is_some();
         let dirty = app.session.active().is_some_and(|d| d.is_dirty());
-        crate::qat::show(app, &mut child);
+        if app.chrome.ribbon {
+            crate::qat::show(app, &mut child);
+        }
         let title = app
             .session
             .active()
