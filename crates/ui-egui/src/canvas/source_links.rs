@@ -254,4 +254,27 @@ mod tests {
         let line = figure_line(&h);
         assert_eq!(dots_on(&h, line), 0, "no underline with source links off");
     }
+
+    #[test]
+    fn the_sources_switch_shows_only_for_a_host_that_keeps_it() {
+        use egui_kittest::kittest::Queryable;
+        let (h, _) = harness(true);
+        assert!(h.query_by_label("Sources").is_none(), "no host callback, no switch");
+    }
+
+    #[test]
+    fn the_sources_switch_turns_links_off_and_tells_the_host() {
+        use egui_kittest::kittest::Queryable;
+        let (mut h, _) = harness(true);
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let sink = reported.clone();
+        h.state_mut().services.sources_switch = Some(Box::new(move |on| sink.borrow_mut().push(on)));
+        h.step();
+        h.get_by_label("Sources").click();
+        for _ in 0..3 {
+            h.step();
+        }
+        assert!(!h.state().chrome.sources);
+        assert_eq!(*reported.borrow(), vec![false]);
+    }
 }

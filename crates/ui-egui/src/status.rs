@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: the Sources switch. See MODIFICATIONS.md.
 //! Status bar (slide counter, language, notes/comments toggles, view buttons, zoom slider) and the
 //! notes pane under the slide.
 
@@ -26,7 +27,8 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         let sr = p.text(pos2(rect.min.x + 14.0, rect.center().y), Align2::LEFT_CENTER, &left, theme::font(12.0), t.text_dim);
         shown_text(ui, sr, "status_slide", &left);
         // Where the controls on the right begin; nothing on the left paints or clicks past it.
-        let right_x = rect.max.x - 560.0;
+        let switch = app.services.sources_switch.is_some();
+        let right_x = rect.max.x - if switch { 560.0 + SOURCES_ROOM } else { 560.0 };
         // The selection's proofing language; a click opens Review › Language.
         let (lang, no_proof) = crate::dialogs::selected_language(app);
         let name = crate::squiggles::display_lang_name(ui.ctx(), &lang) + if no_proof { " (not checked)" } else { "" };
@@ -111,8 +113,62 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         if labeled(&mut right, Icon::NotesSmall, "Notes", n_on).clicked() {
             app.ui.notes = !n_on;
         }
+        if switch {
+            right.add_space(8.0);
+            let on = app.chrome.sources;
+            if sources_switch(&mut right, on, "Sources", "Show where linked figures come from").clicked() {
+                app.chrome.sources = !on;
+                if let Some(report) = app.services.sources_switch.as_mut() {
+                    report(!on);
+                }
+            }
+        }
         let _ = Stroke::NONE;
     });
+}
+
+/// Room the Sources switch takes on the right: its label, the track and the gaps.
+const SOURCES_ROOM: f32 = 100.0;
+/// The Sources switch's track (a 16 px pill), its thumb's inset, and the gap after its label: the spreadsheet's.
+const SWITCH_TRACK: egui::Vec2 = vec2(32.0, 16.0);
+const SWITCH_INSET: f32 = 2.0;
+const SWITCH_GAP: f32 = 6.0;
+
+/// A small on/off switch drawn as the spreadsheet's Sources switch: `label`, then a pill track whose white thumb
+/// sits right while on. Label and track are one target, named `label` as a switch for assistive tech.
+fn sources_switch(ui: &mut Ui, on: bool, label: &str, tip: &str) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    let text = ui.painter().layout_no_wrap(label.to_string(), theme::font(12.0), t.text);
+    let size = vec2(text.size().x + SWITCH_GAP + SWITCH_TRACK.x, SWITCH_TRACK.y.max(text.size().y));
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    ui.painter().galley(pos2(rect.left(), rect.center().y - text.size().y / 2.0), text, t.text);
+    let track = Rect::from_min_size(pos2(rect.right() - SWITCH_TRACK.x, rect.center().y - SWITCH_TRACK.y / 2.0), SWITCH_TRACK);
+    ui.painter().rect_filled(track, SWITCH_TRACK.y / 2.0, switch_fill(t.dark, on, resp.hovered()));
+    let radius = SWITCH_TRACK.y / 2.0 - SWITCH_INSET;
+    let x = if on { track.right() - SWITCH_INSET - radius } else { track.left() + SWITCH_INSET + radius };
+    let thumb = pos2(x, track.center().y);
+    ui.painter().circle_filled(thumb + vec2(0.0, 0.5), radius, egui::Color32::from_black_alpha(40));
+    ui.painter().circle_filled(thumb, radius, egui::Color32::WHITE);
+    if resp.has_focus() {
+        ui.painter().rect_stroke(track.expand(2.0), SWITCH_TRACK.y / 2.0 + 2.0, Stroke::new(1.5, t.text), egui::StrokeKind::Outside);
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, label));
+    resp.on_hover_text(tip)
+}
+
+/// The spreadsheet's switch colours, light and dark.
+fn switch_fill(dark: bool, on: bool, hovered: bool) -> egui::Color32 {
+    use egui::Color32;
+    match (dark, on, hovered) {
+        (false, true, false) => Color32::from_rgb(0x2E, 0x34, 0x3E),
+        (false, true, true) => Color32::from_rgb(0x1C, 0x20, 0x26),
+        (false, false, false) => Color32::from_rgb(0xE5, 0xE5, 0xE5),
+        (false, false, true) => Color32::from_rgb(0xD4, 0xD4, 0xD4),
+        (true, true, false) => Color32::from_rgb(0x7A, 0x82, 0x8D),
+        (true, true, true) => Color32::from_rgb(0x8D, 0x95, 0xA0),
+        (true, false, false) => Color32::from_rgb(0x50, 0x50, 0x50),
+        (true, false, true) => Color32::from_rgb(0x5E, 0x5E, 0x5E),
+    }
 }
 
 /// Draw a small status icon with a tooltip and return its interaction response.

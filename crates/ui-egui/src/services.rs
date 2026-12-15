@@ -80,6 +80,9 @@ pub struct Services {
     /// A plain click that puts the caret in a source link ([`Chrome::sources`] on): the link's id and its first
     /// line on screen, `[x, y, w, h]` in egui points.
     pub source_click: Option<Box<dyn FnMut(&str, [f32; 4])>>,
+    /// The status bar's Sources switch, shown only when set: a click flips [`Chrome::sources`] and reports the new
+    /// state here, for the host to keep.
+    pub sources_switch: Option<Box<dyn FnMut(bool)>>,
 }
 
 /// What an embedding host shows. Ares hides all four: it owns the window, files and help.

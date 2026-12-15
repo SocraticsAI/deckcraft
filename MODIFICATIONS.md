@@ -47,6 +47,8 @@ touch carries a notice on its first line.
 8. **Source links** (2026). `Chrome::sources` (default false) and `Services::source_click` let an embedding host
    show the source links it writes: field runs of type `socratics-link-<id>`, in shapes and table cells of the current
    slide. With the switch on, each gets a dotted accent underline (1 px, a dot every 3 px), and a plain click that
-   leaves the caret in one calls `source_click` with the id and its first line on screen.
-   Files: `crates/ui-egui/src/{canvas.rs,canvas/input.rs,canvas/overlays.rs,canvas/source_links.rs,services.rs}`,
+   leaves the caret in one calls `source_click` with the id and its first line on screen. When the host sets
+   `Services::sources_switch`, the status bar shows a Sources switch (drawn as the spreadsheet's) beside Notes: a click
+   flips `Chrome::sources` and reports the new state to the host.
+   Files: `crates/ui-egui/src/{canvas.rs,canvas/input.rs,canvas/overlays.rs,canvas/source_links.rs,services.rs,status.rs}`,
    `crates/ui-egui/tests/host_chrome.rs`. Not proposed upstream.
