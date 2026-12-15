@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: source links. See MODIFICATIONS.md.
 use super::{Hit, Point, PointerEvent, PointerKind, SlideApp, ToolKind, Ui, Xf, json, mods};
 
 /// A two-finger twist on the trackpad. macOS delivers it as [`egui::Event::Rotate`];
@@ -132,6 +133,17 @@ pub(super) fn pointer(app: &mut SlideApp, ui: &Ui, resp: &egui::Response, xf: Xf
     };
     if let Err(e) = r {
         app.set_status(e.to_string());
+    }
+    // A plain click that put the caret in a source link goes to the host (a double click selects a word; a
+    // modifier extends the selection).
+    if app.chrome.sources
+        && resp.clicked()
+        && !resp.double_clicked()
+        && ui.input(|i| i.modifiers.is_none())
+        && let Some((id, line)) = app.session.active().and_then(|st| super::source_links::at_caret(st, xf))
+        && let Some(click) = app.services.source_click.as_mut()
+    {
+        click(&id, line);
     }
     // Cursor. The Format and Animation Painters override everything: their whole point is to
     // tell the user the tool is armed and waiting for a click (#830).

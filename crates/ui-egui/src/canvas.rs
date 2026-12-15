@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: source links. See MODIFICATIONS.md.
 //! The slide canvas: the rendered slide, zoom and fit, pointer input routed to the engine's tools,
 //! and the overlays drawn on top (selection box and handles, smart guides, marquee, drawing
 //! previews, the text caret and text selection).
@@ -395,6 +396,7 @@ fn master_tex(
 }
 
 pub(super) mod preview;
+pub(crate) mod source_links;
 pub mod squiggles;
 #[cfg(test)]
 mod tests;

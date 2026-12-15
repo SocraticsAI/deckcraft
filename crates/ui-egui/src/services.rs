@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: host chrome switches (incl. ribbon). See MODIFICATIONS.md.
+// Modified by Socratics, 2026: host chrome switches (incl. ribbon), source links. See MODIFICATIONS.md.
 pub type ReadFn = Box<dyn Fn(&str) -> Result<Vec<u8>, String>>;
 
 pub type WriteFn = Box<dyn FnMut(&str, &[u8]) -> Result<(), String>>;
@@ -77,6 +77,9 @@ pub struct Services {
     /// Work that must finish on a clean quit. `eframe::App::on_exit` takes and runs it once: on
     /// macOS ⌘Q ends the process inside AppKit's terminate, so nothing after `run_native` runs.
     pub at_exit: Option<Box<dyn FnOnce()>>,
+    /// A plain click that puts the caret in a source link ([`Chrome::sources`] on): the link's id and its first
+    /// line on screen, `[x, y, w, h]` in egui points.
+    pub source_click: Option<Box<dyn FnMut(&str, [f32; 4])>>,
 }
 
 /// What an embedding host shows. Ares hides all four: it owns the window, files and help.
@@ -94,11 +97,14 @@ pub struct Chrome {
     /// The ribbon: tab row and body, and the quick access toolbar in the title bar. Off, the slide canvas takes the
     /// space; the status bar, menus, shortcuts, panes and thumbnails stay. (DeckCraft has no keytips.)
     pub ribbon: bool,
+    /// Source links (an embedding host's): field runs of type `socratics-link-<id>` get a dotted accent underline,
+    /// and a plain click that puts the caret in one calls [`Services::source_click`]. Off, they are plain text.
+    pub sources: bool,
 }
 
 impl Default for Chrome {
     fn default() -> Self {
-        Chrome { title_bar: true, backstage: true, about: true, palette: true, ribbon: true }
+        Chrome { title_bar: true, backstage: true, about: true, palette: true, ribbon: true, sources: false }
     }
 }
 

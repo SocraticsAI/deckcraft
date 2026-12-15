@@ -7,7 +7,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
 
-const HIDDEN: Chrome = Chrome { title_bar: false, backstage: false, about: false, palette: false, ribbon: true };
+const HIDDEN: Chrome = Chrome { title_bar: false, backstage: false, about: false, palette: false, ribbon: true, sources: false };
 
 fn app(chrome: Chrome) -> SlideApp {
     let mut app = SlideApp::new(Session::new(), Services::default());
@@ -98,7 +98,7 @@ fn hidden_about_and_palette_leave_the_menu_tree() {
 
 #[test]
 fn defaults_keep_everything() {
-    assert_eq!(Chrome::default(), Chrome { title_bar: true, backstage: true, about: true, palette: true, ribbon: true });
+    assert_eq!(Chrome::default(), Chrome { title_bar: true, backstage: true, about: true, palette: true, ribbon: true, sources: false });
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn hidden_ribbon_leaves_shortcuts_and_commands_alone() {
 
 #[test]
 fn the_ribbon_switch_is_independent_of_the_others() {
-    let h = with_presentation(Chrome { title_bar: false, backstage: false, about: false, palette: false, ribbon: true });
+    let h = with_presentation(Chrome { title_bar: false, backstage: false, about: false, palette: false, ribbon: true, sources: false });
     assert!(h.query_by_label("Home").is_some(), "the ribbon stays when everything else is hidden");
     assert!(h.query_by_label("Window title bar").is_none());
     let h = with_presentation(Chrome { ribbon: false, ..Chrome::default() });

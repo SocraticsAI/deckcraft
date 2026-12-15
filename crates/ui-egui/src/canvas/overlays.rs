@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: source links. See MODIFICATIONS.md.
 use super::{Color32, CornerRadius, Point, Pos2, Rect, SlideApp, Stroke, Tokens, ToolKind, Ui, Xf, Xfrm, box_handles, pos2, theme};
 use deckcraft_engine::DocState;
 
@@ -156,6 +157,11 @@ pub(super) fn overlays(app: &mut SlideApp, ui: &Ui, painter: &egui::Painter, xf:
         }
     }
     let Some(st) = app.session.active() else { return };
+    if app.chrome.sources {
+        for (a, b) in super::source_links::underlines(st, xf) {
+            super::source_links::paint(painter, a, b, t.accent);
+        }
+    }
     selection_handles(app, st, painter, xf, t);
     text_overlays(st, ui, painter, xf, t);
     // Smart guides, marquee, previews.
