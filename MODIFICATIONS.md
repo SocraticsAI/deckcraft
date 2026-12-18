@@ -49,6 +49,10 @@ touch carries a notice on its first line.
    slide. With the switch on, each gets a dotted accent underline (1 px, a dot every 3 px), and a plain click that
    leaves the caret in one calls `source_click` with the id and its first line on screen. When the host sets
    `Services::sources_switch`, the status bar shows a Sources switch (drawn as the spreadsheet's) beside Notes: a click
-   flips `Chrome::sources` and reports the new state to the host.
-   Files: `crates/ui-egui/src/{canvas.rs,canvas/input.rs,canvas/overlays.rs,canvas/source_links.rs,services.rs,status.rs}`,
+   flips `Chrome::sources` and reports the new state to the host. The underlines are measured once per change to the
+   presentation, the selection or the loaded fonts (`SlideApp::source_links`, keyed on `DocState::revision` and the new
+   `FontDb::face_count`), not every frame, and each table once for all its linked cells (the new
+   `cmd::text::table_range_underlines`, which `cell_range_underlines` now calls).
+   Files: `crates/engine/src/cmd/text.rs`, `crates/engine/src/cmd/text/ime.rs`, `crates/fonts/src/fontdb.rs`,
+   `crates/ui-egui/src/{app.rs,canvas.rs,canvas/input.rs,canvas/overlays.rs,canvas/source_links.rs,lib.rs,services.rs,status.rs}`,
    `crates/ui-egui/tests/host_chrome.rs`. Not proposed upstream.

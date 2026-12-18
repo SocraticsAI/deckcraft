@@ -158,7 +158,7 @@ pub(super) fn overlays(app: &mut SlideApp, ui: &Ui, painter: &egui::Painter, xf:
     }
     let Some(st) = app.session.active() else { return };
     if app.chrome.sources {
-        for (a, b) in super::source_links::underlines(st, xf) {
+        for (a, b) in app.source_links.on_screen(st, xf) {
             super::source_links::paint(painter, a, b, t.accent);
         }
     }

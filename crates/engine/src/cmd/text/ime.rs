@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: source links. See MODIFICATIONS.md.
 use super::caret::cell_on_slide;
 use super::editing::unlinked_at_link_end;
 use super::layout::{ctx_for, layout_for};
@@ -350,27 +351,52 @@ pub fn cell_range_underlines(
     col: usize,
     ranges: &[(usize, usize, usize)],
 ) -> Vec<(deckcraft_geom::Point, deckcraft_geom::Point)> {
-    let Some(sh) = st.shape(id) else { return vec![] };
-    let deckcraft_model::ShapeKind::Table(tb) = &sh.kind else { return vec![] };
-    let (Some(cell), Some(ctx)) = (tb.cell(row, col), ctx_for(&st.doc, &st.selection)) else { return vec![] };
+    let cells: Vec<_> = ranges.iter().map(|&(para, a, b)| (row, col, para, a, b)).collect();
+    table_range_underlines(st, id, &cells).concat()
+}
+
+/// Like [`cell_range_underlines`], for ranges `(row, col, para, start, end)` in any cells of table `id`: one list
+/// of underlines per range, in order. The table is measured once and each cell laid out once, however many ranges.
+pub fn table_range_underlines(
+    st: &DocState,
+    id: deckcraft_model::ShapeId,
+    ranges: &[(usize, usize, usize, usize, usize)],
+) -> Vec<Vec<(deckcraft_geom::Point, deckcraft_geom::Point)>> {
+    let mut out = vec![vec![]; ranges.len()];
+    let Some(sh) = st.shape(id) else { return out };
+    let deckcraft_model::ShapeKind::Table(tb) = &sh.kind else { return out };
+    let Some(ctx) = ctx_for(&st.doc, &st.selection) else { return out };
     let heights = crate::cmd::table_drawn_heights(&st.doc, &st.selection, tb);
-    let Some(rect) = deckcraft_render::table_cell_rects(tb, &heights).into_iter().find(|(r, c, _)| *r == row && *c == col).map(|(_, _, r)| r) else {
-        return vec![];
-    };
-    let body = deckcraft_render::table_cell_body(&ctx, tb, row, col, cell);
-    let tmp = deckcraft_model::Shape::table_cell(body.clone());
-    let l = deckcraft_text::layout(
-        &ctx,
-        &tmp,
-        &body,
-        &deckcraft_text::Opts { rect, fields: &deckcraft_text::NoFields, prompt_color: None, no_shrink: false },
-    );
+    let rects = deckcraft_render::table_cell_rects(tb, &heights);
     let x = xfrm_of(&st.doc, &st.selection, sh);
-    let m = deckcraft_render::text_transform(x.affine(), rect, l.rotation);
-    let mut out = vec![];
-    for &(para, a, b) in ranges {
-        for (x0, x1, y) in l.composition_underlines(deckcraft_text::Pos { para, ch: a }, deckcraft_text::Pos { para, ch: b }) {
-            out.push((m * deckcraft_geom::Point::new(x0, y), m * deckcraft_geom::Point::new(x1, y)));
+    let mut done = vec![false; ranges.len()];
+    for i in 0..ranges.len() {
+        if done[i] {
+            continue;
+        }
+        let (row, col, ..) = ranges[i];
+        let here: Vec<usize> = (i..ranges.len()).filter(|&j| !done[j] && ranges[j].0 == row && ranges[j].1 == col).collect();
+        for &j in &here {
+            done[j] = true;
+        }
+        let Some(cell) = tb.cell(row, col) else { continue };
+        let Some(rect) = rects.iter().find(|(r, c, _)| *r == row && *c == col).map(|(_, _, r)| *r) else { continue };
+        let body = deckcraft_render::table_cell_body(&ctx, tb, row, col, cell);
+        let tmp = deckcraft_model::Shape::table_cell(body.clone());
+        let l = deckcraft_text::layout(
+            &ctx,
+            &tmp,
+            &body,
+            &deckcraft_text::Opts { rect, fields: &deckcraft_text::NoFields, prompt_color: None, no_shrink: false },
+        );
+        let m = deckcraft_render::text_transform(x.affine(), rect, l.rotation);
+        for &j in &here {
+            let (_, _, para, a, b) = ranges[j];
+            out[j] = l
+                .composition_underlines(deckcraft_text::Pos { para, ch: a }, deckcraft_text::Pos { para, ch: b })
+                .into_iter()
+                .map(|(x0, x1, y)| (m * deckcraft_geom::Point::new(x0, y), m * deckcraft_geom::Point::new(x1, y)))
+                .collect();
         }
     }
     out

@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: source links. See MODIFICATIONS.md.
 //! Font database: bundled OFL fonts, user fonts, the installed system fonts (cataloged the first
 //! time a lookup needs them, native only), outline cache.
 
@@ -997,6 +998,12 @@ impl FontDb {
 
     pub(crate) fn read_faces(&self) -> std::sync::RwLockReadGuard<'_, Vec<Arc<FontFace>>> {
         self.faces.read().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// How many faces are loaded. Faces are only ever added, so a change in the count means text may lay out
+    /// differently (a cache of measured text can key on it).
+    pub fn face_count(&self) -> usize {
+        self.read_faces().len()
     }
 
     /// The system font catalog, scanned first if it hasn't been yet.

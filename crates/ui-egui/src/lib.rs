@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: host chrome switches, palette restyle and shortcut query. See MODIFICATIONS.md.
+// Modified by Socratics, 2026: host chrome switches, palette restyle, shortcut query and source links. See MODIFICATIONS.md.
 //! DeckCraft's egui frontend: a PowerPoint-style UI over `deckcraft-engine`.
 //!
 //! The UI is thin: every action goes through [`SlideApp::run`], which handles UI commands
@@ -232,6 +232,8 @@ pub struct SlideApp {
     pub control_rx: Option<Receiver<ControlRequest>>,
     /// Spelling squiggles, checked on a worker thread.
     pub squiggles: squiggles::Squiggles,
+    /// Source-link underlines of the current slide, kept between frames.
+    pub(crate) source_links: canvas::source_links::LinkLines,
     pub dialog: Option<dialogs::Dialog>,
     /// The word looked up in the Thesaurus pane.
     pub thesaurus_query: String,

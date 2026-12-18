@@ -58,9 +58,61 @@ fn lines(st: &DocState, tag: Tag, a: usize, b: usize) -> Vec<(Point, Point)> {
     }
 }
 
-/// Every source link's underline on screen.
+/// Every source link's underline on the current slide, in slide points: each text box laid out once, each table
+/// measured once, however many links they hold.
+fn slide_lines(st: &DocState) -> Vec<(Point, Point)> {
+    let mut boxes: Vec<(deckcraft_model::ShapeId, Vec<(usize, usize, usize)>)> = vec![];
+    let mut tables: Vec<(deckcraft_model::ShapeId, Vec<(usize, usize, usize, usize, usize)>)> = vec![];
+    for (_, tag, a, b) in ranges(st) {
+        match tag {
+            Tag::Shape { id, para } => match boxes.iter_mut().find(|(i, _)| *i == id) {
+                Some((_, v)) => v.push((para, a, b)),
+                None => boxes.push((id, vec![(para, a, b)])),
+            },
+            Tag::Cell { id, row, col, para } => match tables.iter_mut().find(|(i, _)| *i == id) {
+                Some((_, v)) => v.push((row, col, para, a, b)),
+                None => tables.push((id, vec![(row, col, para, a, b)])),
+            },
+            Tag::Notes { .. } => {}
+        }
+    }
+    let mut out = vec![];
+    for (id, v) in &boxes {
+        out.extend(deckcraft_engine::cmd::text::range_underlines(st, *id, v));
+    }
+    for (id, v) in &tables {
+        out.extend(deckcraft_engine::cmd::text::table_range_underlines(st, *id, v).into_iter().flatten());
+    }
+    out
+}
+
+/// Every source link's underline on screen, measured afresh (the canvas uses [`LinkLines`]).
+#[cfg(test)]
 pub fn underlines(st: &DocState, xf: Xf) -> Vec<(Pos2, Pos2)> {
-    ranges(st).into_iter().flat_map(|(_, tag, a, b)| lines(st, tag, a, b)).map(|(p, q)| (xf.to_screen(p), xf.to_screen(q))).collect()
+    slide_lines(st).into_iter().map(|(p, q)| (xf.to_screen(p), xf.to_screen(q))).collect()
+}
+
+/// The current slide's underlines, kept between frames: measuring them lays text out, too slow to repeat every
+/// frame on a slide with many links. Measured again when the presentation, the selection (which slide, which
+/// tree) or the loaded fonts change; panning and zooming only move them.
+#[derive(Default)]
+pub struct LinkLines {
+    key: Option<(u64, u64, usize, deckcraft_engine::Target, usize)>,
+    lines: Vec<(Point, Point)>,
+}
+
+impl LinkLines {
+    /// Every source link's underline on screen, measured only if something it depends on changed.
+    pub fn on_screen(&mut self, st: &DocState, xf: Xf) -> Vec<(Pos2, Pos2)> {
+        let fonts = || deckcraft_fonts::FontDb::global().face_count();
+        let key = |faces| (st.uid, st.revision, st.selection.slide, st.selection.target, faces);
+        if self.key != Some(key(fonts())) {
+            self.lines = slide_lines(st);
+            // Read after measuring: laying the text out can load the fonts it uses.
+            self.key = Some(key(fonts()));
+        }
+        self.lines.iter().map(|&(p, q)| (xf.to_screen(p), xf.to_screen(q))).collect()
+    }
 }
 
 /// A 1 px dotted line from `a` to `b`, a dot every 3 px.
@@ -253,6 +305,62 @@ mod tests {
         let (h, _) = harness(false);
         let line = figure_line(&h);
         assert_eq!(dots_on(&h, line), 0, "no underline with source links off");
+    }
+
+    /// A slide with a 12 × 4 table whose every cell is a linked figure.
+    fn linked_table() -> Session {
+        let mut s = Session::with_new();
+        let data: Vec<Vec<String>> = (0..12).map(|r| (0..4).map(|c| format!("{},{:03}.{:02}", r + 1, c * 111, r + c)).collect()).collect();
+        let made = s.execute("insert.table", &json!({"rows": 12, "cols": 4, "rect": [60.0, 60.0, 800.0, 400.0], "data": data})).unwrap();
+        let id = deckcraft_model::ShapeId(made["id"].as_u64().expect("the table's id") as u32);
+        let st = s.active_mut().unwrap();
+        let mut doc = (*st.doc).clone();
+        let slide = std::sync::Arc::make_mut(&mut doc.slides[st.selection.slide]);
+        let shape = slide.shapes.iter_mut().find(|sh| sh.id == id).expect("the table is on the slide");
+        let deckcraft_model::ShapeKind::Table(tb) = &mut shape.kind else { panic!("not a table") };
+        for r in 0..12 {
+            for c in 0..4 {
+                let run = &mut tb.cell_mut(r, c).expect("a cell").text.paragraphs[0].runs[0];
+                run.kind = RunKind::Field { field: format!("{FIELD_PREFIX}r{r}c{c}") };
+            }
+        }
+        st.doc = std::sync::Arc::new(doc);
+        st.revision += 1;
+        st.selection.shapes.clear();
+        st.selection.text = None;
+        s
+    }
+
+    #[test]
+    fn a_table_of_links_is_measured_as_each_link_alone_would_be() {
+        let s = linked_table();
+        let st = s.active().unwrap();
+        assert_eq!(ranges(st).len(), 48);
+        let one_by_one: Vec<(Point, Point)> = ranges(st).into_iter().flat_map(|(_, tag, a, b)| lines(st, tag, a, b)).collect();
+        let started = std::time::Instant::now();
+        let together = slide_lines(st);
+        let together_took = started.elapsed();
+        assert_eq!(together.len(), 48, "a line under each figure");
+        assert_eq!(together, one_by_one);
+        let started = std::time::Instant::now();
+        let _ = ranges(st).into_iter().flat_map(|(_, tag, a, b)| lines(st, tag, a, b)).count();
+        eprintln!("48 linked cells: one by one {:?}, together {together_took:?}", started.elapsed());
+    }
+
+    #[test]
+    fn underlines_are_measured_again_only_when_something_changes() {
+        let mut s = linked_table();
+        let xf = Xf { origin: pos2(10.0, 20.0), scale: 0.5 };
+        let mut cache = LinkLines::default();
+        let first = cache.on_screen(s.active().unwrap(), xf);
+        assert_eq!(first, underlines(s.active().unwrap(), xf));
+        let key = cache.key;
+        let moved = Xf { origin: pos2(30.0, 40.0), scale: 1.0 };
+        assert_eq!(cache.on_screen(s.active().unwrap(), moved), underlines(s.active().unwrap(), moved), "panning and zooming only move them");
+        assert_eq!(cache.key, key, "nothing was measured again");
+        s.execute("insert.textBox", &json!({"rect": [100.0, 480.0, 300.0, 40.0], "text": "x"})).unwrap();
+        cache.on_screen(s.active().unwrap(), xf);
+        assert_ne!(cache.key, key, "an edit measures them again");
     }
 
     #[test]

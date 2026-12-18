@@ -1,4 +1,4 @@
-// Modified by Socratics, 2026: host chrome switches (incl. ribbon) and restyle. See MODIFICATIONS.md.
+// Modified by Socratics, 2026: host chrome switches (incl. ribbon), restyle and source links. See MODIFICATIONS.md.
 use super::clock::{monotonic_secs, now_ms};
 use super::ime_hooks::ime_in_ui_pass_key;
 use super::services::{InboxEvent, Services};
@@ -52,6 +52,7 @@ impl SlideApp {
             textures: textures::Textures::default(),
             control_rx: None,
             squiggles: Default::default(),
+            source_links: Default::default(),
             dialog: None,
             thesaurus_query: String::new(),
             show: None,

@@ -1,3 +1,4 @@
+// Modified by Socratics, 2026: source links. See MODIFICATIONS.md.
 //! In-place text editing: entering/leaving text, typing, deleting, caret movement and selection.
 
 use std::sync::Arc;
@@ -31,7 +32,10 @@ pub(crate) use editing::{insert_field, insert_text, paste_body};
 pub use formatting::format_range;
 use formatting::{fonts_used, replace_font};
 pub(crate) use formatting::{format_body, format_para, format_run, format_run_levels, link_text};
-pub use ime::{IME_SURROUNDING_MAX_BYTES, ImeSurrounding, cell_range_underlines, composition_underlines, ime_surrounding, range_underlines};
+pub use ime::{
+    IME_SURROUNDING_MAX_BYTES, ImeSurrounding, cell_range_underlines, composition_underlines, ime_surrounding, range_underlines,
+    table_range_underlines,
+};
 use ime::{commit, compose};
 pub(crate) use layout::ctx_for;
 pub use layout::{caret_color, caret_line, fit_text_box, layout_for, text_frame, text_pos_at};
